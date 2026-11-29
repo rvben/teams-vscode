@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.6](https://github.com/rvben/teams-vscode/compare/v0.1.5...v0.1.6) - 2026-11-29
+
 ### Changed
 
 - Read chats in a wider sidebar with color-coded initials and a compact reply composer. The CLI details section starts collapsed.

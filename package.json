@@ -2,7 +2,7 @@
   "name": "teams-companion",
   "displayName": "Teams Companion",
   "description": "Read Microsoft Teams chats, find conversations, and reply from a VS Code editor tab.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "rvben",
   "private": true,
   "license": "MIT",
