@@ -226,6 +226,11 @@ input:focus-visible {
     var(--vscode-button-secondaryBackground)
   );
 }
+.chat-row[aria-selected="true"] .chat-title {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 3px;
+}
 .chat-row:focus[aria-selected="true"] {
   color: var(--vscode-list-activeSelectionForeground, inherit);
   background: var(

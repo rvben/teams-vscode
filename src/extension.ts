@@ -41,6 +41,7 @@ import { withMemberAvatars } from "./conversation-model";
 import {
   GuidedSetup,
   completedProfile,
+  pickGraphLogin,
   supportsGuidedSetup,
 } from "./guided-setup";
 import { UpdateChecker, fetchReleases } from "./updates";
@@ -922,6 +923,7 @@ export async function activate(context: vscode.ExtensionContext) {
       scope: tab.token,
       title: tab.chat.title,
       avatar: tab.chat.avatar,
+      kind: tab.chat.kind,
       memberAvatars: tab.chat.memberAvatars,
       profile: s.profile.name,
       accountLabel: s.profile.accountLabel ?? accountLabel(s.profile.backend),
@@ -1784,11 +1786,22 @@ export async function activate(context: vscode.ExtensionContext) {
         return guidedSetup.execute("browserSignIn", profile);
       throw new Error("Sign in directly in Teams for desktop profiles.");
     }
+    if (vscode.env.remoteName) {
+      await vscode.window.showInformationMessage(
+        "Open a local VS Code window to sign in to this Teams profile, then return here.",
+      );
+      return;
+    }
+    const args = await pickGraphLogin(profile.name, (items, title) =>
+      vscode.window.showQuickPick(items, { title, ignoreFocusOut: true }),
+    );
+    if (!args) return;
     const api = await getCli();
     const terminal = vscode.window.createTerminal({
       name: `Teams sign-in · ${profile.name}`,
       shellPath: api.executable,
-      shellArgs: ["--profile", profile.name, "auth", "login", "--device-code"],
+      shellArgs: args,
+      env: api.environment,
       isTransient: true,
     });
     setupTerminals++;

@@ -585,3 +585,25 @@ test("keyboard focus stays visible when the theme uses its button color for focu
   expect(focus.width).toBeGreaterThan(0);
   expect(focus.ring !== focus.fill || focus.offset >= 0).toBe(true);
 });
+
+test("the reading footer collapses only when a disabled composer is empty", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const draft = page.locator("textarea");
+  await render(page, { draft: "", repliesEnabled: false });
+  await expect(draft).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Enable replies…" }),
+  ).toBeVisible();
+  await render(page, { draft: "", readOnly: true });
+  await expect(draft).toBeHidden();
+  await expect(page.locator("#composer-help")).toBeVisible();
+  await render(page, { draft: "Keep this draft", repliesEnabled: false });
+  await expect(draft).toBeVisible();
+  await expect(draft).toHaveValue("Keep this draft");
+  await expect(draft).toBeDisabled();
+  await render(page, { draft: "", repliesEnabled: true });
+  await expect(draft).toBeVisible();
+  await expect(draft).toBeEnabled();
+});

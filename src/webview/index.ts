@@ -259,6 +259,7 @@ draft.addEventListener("keydown", (e) => {
   }
 });
 function resize() {
+  if (draft.hidden) return;
   draft.style.height = "auto";
   draft.style.height = `${Math.min(220, Math.max(44, draft.scrollHeight + 2))}px`;
 }
@@ -277,6 +278,10 @@ function render(s: ViewState) {
     headerAvatar = replacement;
   }
   accountName.textContent = s.accountLabel || "Teams account";
+  headerAvatar.classList.toggle(
+    "group-avatar",
+    s.kind === "group" || s.kind === "meeting",
+  );
   readOnlyLabel.hidden = !s.readOnly;
   accountDescription.textContent =
     s.backend === "desktop"
@@ -410,6 +415,14 @@ function render(s: ViewState) {
     b.disabled = s.sending;
   if (draft.value !== s.draft) draft.value = s.draft;
   draft.disabled = s.sending || s.pending || s.readOnly || !s.repliesEnabled;
+  const readingOnly =
+    (s.readOnly || !s.repliesEnabled) &&
+    !draft.value &&
+    !s.pending &&
+    !s.sending;
+  draft.hidden = readingOnly;
+  composerLabel.hidden = readingOnly;
+  footer.classList.toggle("reading-footer", readingOnly);
   draft.placeholder = s.readOnly
     ? "This connection is read-only."
     : !s.repliesEnabled
@@ -417,15 +430,26 @@ function render(s: ViewState) {
       : s.pending
         ? "Review the previous send first."
         : "Write a reply…";
-  help.textContent = s.readOnly
-    ? "Choose a connection that allows replies."
-    : s.pending
-      ? "Sending is paused until the previous send is reviewed."
-      : !s.repliesEnabled
-        ? "Enable replies to write in this conversation."
-        : s.sendOnEnter
-          ? "Enter to send · Shift+Enter for a new line"
-          : `${navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}+Enter to send · Enter for a new line`;
+  if (s.readOnly) {
+    help.textContent = "Choose a connection that allows replies.";
+  } else if (s.pending) {
+    help.textContent = "Sending is paused until the previous send is reviewed.";
+  } else if (!s.repliesEnabled) {
+    help.textContent = "Enable replies to write in this conversation.";
+  } else {
+    const sendKeys = s.sendOnEnter
+      ? "Enter"
+      : navigator.platform.includes("Mac")
+        ? "⌘+Enter"
+        : "Ctrl+Enter";
+    const newlineKeys = s.sendOnEnter ? "Shift+Enter" : "Enter";
+    help.replaceChildren(
+      el("kbd", "", sendKeys),
+      " to send · ",
+      el("kbd", "", newlineKeys),
+      " for a new line",
+    );
+  }
   enable.hidden = s.repliesEnabled || s.readOnly;
   send.hidden = s.readOnly || !s.repliesEnabled;
   send.textContent = s.sending ? "Sending…" : "Send";

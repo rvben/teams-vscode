@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   GuidedSetup,
   completedProfile,
+  pickGraphLogin,
   supportsGuidedSetup,
 } from "../src/guided-setup";
 import type { Profile } from "../src/models";
@@ -141,4 +142,37 @@ test("setup stays busy before the terminal exists and through completion", async
   finish(0);
   await work;
   assert.equal(setup.busy, false);
+});
+
+test("Graph login forwards the selected CLI method and only adds channel history by explicit choice", async () => {
+  for (const scope of ["standard", "history"]) {
+    for (const method of ["browser", "device"]) {
+      const selections = scope === "history" ? ["history", method] : [method];
+      const args = await pickGraphLogin("work-demo", async (items) => {
+        const selected = selections.shift();
+        const choice = items.find((item) => item.value === selected);
+        assert.ok(choice);
+        return choice;
+      });
+      assert.deepEqual(selections, []);
+      assert.deepEqual(args, [
+        "--profile",
+        "work-demo",
+        "auth",
+        "login",
+        ...(method === "device" ? ["--device-code"] : []),
+        ...(scope === "history" ? ["--channel-history"] : []),
+      ]);
+    }
+  }
+  assert.equal(
+    await pickGraphLogin("work-demo", async () => undefined),
+    undefined,
+  );
+  assert.equal(
+    await pickGraphLogin("work-demo", async (items) =>
+      items.find((item) => item.value === "history"),
+    ),
+    undefined,
+  );
 });

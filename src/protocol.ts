@@ -3,6 +3,7 @@ export interface ViewState {
   scope: string;
   title: string;
   avatar?: string;
+  kind?: Chat["kind"];
   memberAvatars?: Chat["memberAvatars"];
   profile: string;
   accountLabel: string;

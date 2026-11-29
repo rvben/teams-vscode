@@ -21,17 +21,17 @@ import { get } from "node:https";
 import { gunzipSync } from "node:zlib";
 import { extract } from "tar-stream";
 
-export const CLI_VERSION = "0.2.3";
+export const CLI_VERSION = "0.2.6";
 // Pin the tested release bytes independently of mutable release metadata.
 export const CLI_CHECKSUMS: Readonly<Record<string, string>> = {
-  "teams-cli-v0.2.3-aarch64-apple-darwin.tar.gz":
-    "729548ef90db1a9e39a23a379244b170f8fef14b08e131b93191e982a6fd74f2",
-  "teams-cli-v0.2.3-x86_64-apple-darwin.tar.gz":
-    "86a52478d63e84f93ae661b679b91bb609a6d821a55d42a78dd960414eea861e",
-  "teams-cli-v0.2.3-x86_64-pc-windows-msvc.tar.gz":
-    "b96be012268e1b1d0d9fd85be912b4eaf2c50e7cd3676446c14d64badf8de51e",
-  "teams-cli-v0.2.3-x86_64-unknown-linux-gnu.tar.gz":
-    "1584e66a4c8159075c4dc40aa16d7058f661b2f6e372344072dabdd53c6e5af5",
+  "teams-cli-v0.2.6-aarch64-apple-darwin.tar.gz":
+    "7d5d0d6ae1a46cd2f8168a8ed35c6768cb3a31ec3f8ec25c56d47fbdab2b3e00",
+  "teams-cli-v0.2.6-x86_64-apple-darwin.tar.gz":
+    "2ea305293fb7c92c1ed8d78a2ffbd36eb8cb7931574d73a30e087009d68b00d0",
+  "teams-cli-v0.2.6-x86_64-pc-windows-msvc.tar.gz":
+    "ccbf59ee14ee2677639df04b910c0985f3e5af472be79b4f760bb841c1f2ecbb",
+  "teams-cli-v0.2.6-x86_64-unknown-linux-gnu.tar.gz":
+    "de8d998d633bfcf27e2bc4fd2a63b8a47be6e4b5f8883d22c290a0c40e096500",
 };
 const base = `https://github.com/rvben/teams-cli/releases/download/v${CLI_VERSION}/`;
 const hosts = new Set([

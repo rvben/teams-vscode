@@ -81,3 +81,53 @@ export function supportsGuidedSetup(version: string, schema: unknown): boolean {
     commands.some((c) => c?.name === "desktop login")
   );
 }
+
+interface GraphLoginChoice {
+  label: string;
+  description: string;
+  value: "browser" | "device" | "history";
+}
+
+export async function pickGraphLogin(
+  profile: string,
+  choose: (
+    items: GraphLoginChoice[],
+    title: string,
+  ) => PromiseLike<GraphLoginChoice | undefined>,
+): Promise<string[] | undefined> {
+  const methods: GraphLoginChoice[] = [
+    {
+      label: "Open browser",
+      description: "Sign in on this computer",
+      value: "browser",
+    },
+    {
+      label: "Use a device code",
+      description: "Enter a code in a browser of your choice",
+      value: "device",
+    },
+  ];
+  let selection = await choose(
+    [
+      ...methods,
+      {
+        label: "Request channel history…",
+        description:
+          "Also request administrator-consented access to channel messages",
+        value: "history",
+      },
+    ],
+    `Sign in to ${profile}`,
+  );
+  const withHistory = selection?.value === "history";
+  if (withHistory)
+    selection = await choose(
+      methods,
+      `Sign in to ${profile} with channel history`,
+    );
+  if (!selection) return;
+  const args = ["--profile", profile, "auth", "login"];
+  if (selection.value === "device") args.push("--device-code");
+  if (withHistory) args.push("--channel-history");
+  return args;
+}

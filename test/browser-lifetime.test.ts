@@ -39,7 +39,7 @@ const supervisor = `
   process.stdout.write(JSON.stringify({protocol:1,client:'${token}'}).slice(0,12));
   setTimeout(()=>process.stdout.write(JSON.stringify({protocol:1,client:'${token}'}).slice(12)+'\\n'),10);
   process.stdin.resume();
-  process.stdin.on('end',()=>setTimeout(()=>{fs.appendFileSync(process.env.CLEANUP,'closed\\n');},Number(process.env.DELAY)||0));
+  process.stdin.on('end',()=>fs.appendFileSync(process.env.CLEANUP,'closed\\n'));
 `;
 
 test("split ready messages, literal arguments, and idempotent graceful shutdown", async () => {
@@ -71,17 +71,41 @@ test("split ready messages, literal arguments, and idempotent graceful shutdown"
 });
 
 test("shutdown deadline leaves the supervisor alive to finish browser cleanup", async () => {
-  await fixture(supervisor, async (script, dir) => {
-    const cleanup = join(dir, "cleanup");
-    const lifetime = new BrowserLifetime(process.execPath, [script], false, {
-      ...process.env,
-      CLEANUP: cleanup,
-      DELAY: "150",
+  const heldCleanup = `
+    const fs = require("node:fs");
+    const { CLEANUP, RELEASE } = process.env;
+    process.stdin.resume();
+    process.stdin.once("end", async () => {
+      const deadline = Date.now() + 10_000;
+      while (!fs.existsSync(RELEASE)) {
+        if (Date.now() >= deadline) {
+          fs.writeFileSync(CLEANUP, "timed out waiting for release");
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      fs.writeFileSync(CLEANUP, "closed");
     });
-    await lifetime.ready;
-    await lifetime.close(10);
+    console.log(JSON.stringify({ protocol: 1, client: '${token}' }));
+  `;
+  await fixture(heldCleanup, async (script, dir) => {
+    const cleanup = join(dir, "cleanup");
+    const release = join(dir, "release");
+    const lifetime = new BrowserLifetime(
+      process.execPath,
+      [script],
+      false,
+      { ...process.env, CLEANUP: cleanup, RELEASE: release },
+      30_000,
+    );
+    try {
+      await lifetime.ready;
+      await lifetime.close(10);
+    } finally {
+      await writeFile(release, "");
+    }
     await eventually(async () =>
-      assert.equal(await readFile(cleanup, "utf8"), "closed\n"),
+      assert.equal(await readFile(cleanup, "utf8"), "closed"),
     );
   });
 });

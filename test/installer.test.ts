@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
@@ -6,6 +6,7 @@ import { pack } from "tar-stream";
 import {
   archiveName,
   CLI_CHECKSUMS,
+  CLI_VERSION,
   verifyChecksum,
   extractExecutable,
   download,
@@ -16,6 +17,7 @@ test("downloads select the local host and reject unsupported architectures", () 
     ["darwin", "arm64"],
     ["darwin", "x64"],
     ["win32", "x64"],
+    ["win32", "arm64"],
     ["linux", "x64"],
   ] as const)
     assert.match(
@@ -110,7 +112,7 @@ test("legacy managed selections are recognized and verified without taking over 
       managedVersion: "0.2.2",
     });
     const next = managedPath(root);
-    await mkdir(join(root, "cli", "0.2.3"));
+    await mkdir(join(root, "cli", CLI_VERSION));
     await writeFile(next, bytes, { mode: 0o700 });
     await writeFile(
       next + ".sha256",
@@ -168,7 +170,36 @@ test("legacy managed selections are recognized and verified without taking over 
   }
 });
 
-test("verified installs are staged, validated before selection, and immutable across windows", async () => {
+function useArchitecture(t: TestContext, arch: NodeJS.Architecture) {
+  const original = Object.getOwnPropertyDescriptor(process, "arch")!;
+  Object.defineProperty(process, "arch", { ...original, value: arch });
+  t.after(() => {
+    Object.defineProperty(process, "arch", original);
+  });
+}
+
+test("unsupported hosts get manual setup guidance before the installer downloads anything", async (t) => {
+  useArchitecture(t, "riscv64");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { installCli } = await import("../src/installer.js");
+  const root = await mkdtemp(join(tmpdir(), "teams-cli-no-download-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const download = t.mock.fn(async () => {
+    throw new Error("Unexpected download");
+  });
+  await assert.rejects(
+    installCli(root, { download }),
+    /No verified native download is available for this host/,
+  );
+  assert.equal(download.mock.callCount(), 0);
+});
+
+test("verified installs are staged, validated before selection, and immutable across windows", async (t) => {
+  // The synthetic archive contains text, so every runner can verify the x64 installation path.
+  useArchitecture(t, "x64");
   const { mkdtemp, readFile, rm, readdir } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -208,7 +239,7 @@ test("verified installs are staged, validated before selection, and immutable ac
     assert.equal(one, two);
     assert.equal(verified, 2);
     assert.equal((await resolveCliSelection(one, root)).source, "managed");
-    assert.deepEqual(await readdir(join(root, "cli")), ["0.2.3"]);
+    assert.deepEqual(await readdir(join(root, "cli")), [CLI_VERSION]);
     const changed = await archive([{ name, content: "different bytes" }]);
     const different = async (url: string) =>
       url.endsWith("SHA256SUMS")
@@ -245,7 +276,7 @@ test("verified installs are staged, validated before selection, and immutable ac
     assert.equal((await resolveCliSelection(one, root)).source, "managed");
     assert.deepEqual(
       await readdir(join(root, "cli")),
-      ["0.2.3"],
+      [CLI_VERSION],
       "Successful concurrent repairs remove recovery material and their lock",
     );
     const { utimes } = await import("node:fs/promises");
@@ -264,7 +295,7 @@ test("verified installs are staged, validated before selection, and immutable ac
     );
     assert.deepEqual(
       await readdir(join(root, "cli")),
-      ["0.2.3"],
+      [CLI_VERSION],
       "An abandoned publication lock is recovered",
     );
   } finally {
