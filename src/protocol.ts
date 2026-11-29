@@ -12,12 +12,15 @@ export interface ViewState {
   readOnly: boolean;
   repliesEnabled: boolean;
   messages: Message[];
+  readThroughAtOpen?: string;
   cursor: string;
   draft: string;
   busy: boolean;
   sending: boolean;
   error: string;
-  recovery?: "selectAccount" | "connection";
+  recovery?: "selectAccount" | "connection" | "signIn";
+  historyCheckFailed?: boolean;
+  updatesPaused?: boolean;
   note: string;
   updated: string;
   pending: boolean;

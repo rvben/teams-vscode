@@ -1,10 +1,46 @@
 import * as vscode from "vscode";
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+
+const secondChat = {
+  id: "synthetic-chat-2",
+  title: "Synthetic second conversation",
+  kind: "oneOnOne",
+};
+
 export async function run() {
   const extension = vscode.extensions.getExtension("rvben.teams-companion");
   assert(extension, "Extension discovered");
   const api = await extension.activate();
   await api.settled();
+  const reads = process.env.TEAMS_COMPANION_TEST_HISTORY_READS!;
+  if (process.env.TEAMS_COMPANION_TEST_PHASE === "restart") {
+    await vscode.commands.executeCommand("teams.refresh");
+    assert.deepEqual(
+      api.unreadChats(),
+      [secondChat.id],
+      "Restart and sidebar refresh preserve the unread chat",
+    );
+    await vscode.commands.executeCommand("teams.openChat", secondChat);
+    await vscode.commands.executeCommand("teams.refresh");
+    assert.deepEqual(
+      api.unreadChats(),
+      [],
+      "Explicit open reads the second chat",
+    );
+    await api.openFirst();
+    await writeFile(reads, "");
+    await vscode.commands.executeCommand("teams.refresh");
+    assert.deepEqual(api.unreadChats(), [secondChat.id]);
+    await vscode.commands.executeCommand("teams.openChat", secondChat);
+    await vscode.commands.executeCommand("teams.refresh");
+    assert.deepEqual(
+      api.unreadChats(),
+      [],
+      "Explicitly reopening an existing tab checks its new messages",
+    );
+    return;
+  }
   assert.deepEqual(api.snapshot(), {
     profile: "personal-demo",
     chats: 2,
@@ -300,6 +336,61 @@ export async function run() {
     api.recoveries(),
     [],
     "Successful history reads clear previous account errors",
+  );
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  await api.openFirst();
+  await vscode.commands.executeCommand("teams.openChat", secondChat);
+  await vscode.commands.executeCommand(
+    "workbench.action.moveEditorToNextGroup",
+  );
+  await api.openFirst();
+  assert(
+    vscode.window.tabGroups.all.filter((g) =>
+      g.activeTab?.label.startsWith("Synthetic"),
+    ).length >= 2,
+    "Both conversations are visible in separate groups",
+  );
+  await vscode.commands.executeCommand(
+    "workbench.action.focusFirstEditorGroup",
+  );
+  const focusDeadline = Date.now() + 5000;
+  while (
+    !vscode.window.tabGroups.activeTabGroup.activeTab?.label.startsWith(
+      "Synthetic conversation",
+    ) &&
+    Date.now() < focusDeadline
+  )
+    await new Promise((r) => setTimeout(r, 50));
+  assert(
+    vscode.window.tabGroups.activeTabGroup.activeTab?.label.startsWith(
+      "Synthetic conversation",
+    ),
+  );
+  await config.update(
+    "pollIntervalSeconds",
+    10,
+    vscode.ConfigurationTarget.Global,
+  );
+  // An incoming fixture message makes the inactive conversation unread again.
+  await writeFile(reads, "");
+  await vscode.commands.executeCommand("teams.refresh");
+  assert.deepEqual(api.unreadChats(), [secondChat.id]);
+  const limit = Date.now() + 25000;
+  let events = "";
+  while (Date.now() < limit) {
+    events = await readFile(reads, "utf8");
+    if (events.includes("personal-demo/synthetic-chat-1")) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert(
+    events.includes("personal-demo/synthetic-chat-1"),
+    "The active editor polled for new messages",
+  );
+  await vscode.commands.executeCommand("teams.refresh");
+  assert.deepEqual(
+    api.unreadChats(),
+    [secondChat.id],
+    "Polling the active conversation leaves the other split unread",
   );
   console.log("Teams Companion extension-host checks passed.");
 }

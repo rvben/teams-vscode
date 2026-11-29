@@ -1,4 +1,6 @@
 // Synthetic fixture only. Never included in the VSIX.
+const fs = require("node:fs");
+const historyReads = process.env.TEAMS_COMPANION_TEST_HISTORY_READS;
 const a = process.argv.slice(2);
 const has = (x, y) => a.includes(x) && a.includes(y);
 const out = (value) => console.log(JSON.stringify(value));
@@ -116,12 +118,23 @@ else if (
       {
         id: "synthetic-chat-2",
         topic: "Synthetic second conversation",
+        isUnread: historyReads
+          ? !fs
+              .readFileSync(historyReads, "utf8")
+              .split("\n")
+              .includes("personal-demo/synthetic-chat-2")
+          : undefined,
         chatType: "oneOnOne",
       },
     ],
     source: "desktop_cache",
   });
-else if (has("messages", "list"))
+else if (has("messages", "list")) {
+  if (historyReads)
+    fs.appendFileSync(
+      historyReads,
+      a[a.indexOf("--profile") + 1] + "/" + a[a.indexOf("--chat") + 1] + "\n",
+    );
   out({
     items: [
       {
@@ -133,7 +146,7 @@ else if (has("messages", "list"))
     ],
     source: "desktop_cache",
   });
-else if (a.length === 1 && a[0] === "init") out({ synthetic_setup: true });
+} else if (a.length === 1 && a[0] === "init") out({ synthetic_setup: true });
 else {
   console.error(
     JSON.stringify({

@@ -146,11 +146,12 @@ actions.append(
 header.append(identity, actions);
 const notice = el("div", "notice");
 const noticeText = el("p");
+const lastCheck = el("p", "last-check");
 const recover = button("Choose Teams account", () => {
   if (state?.recovery) post(state.recovery);
 });
 recover.hidden = true;
-notice.append(noticeText, recover);
+notice.append(noticeText, lastCheck, recover);
 const historyStatus = el("p", "history-status visually-hidden");
 historyStatus.id = "history-status";
 notice.setAttribute("role", "status");
@@ -239,6 +240,7 @@ function canSend() {
     state.repliesEnabled &&
     !state.pending &&
     state.recovery !== "selectAccount" &&
+    state.recovery !== "signIn" &&
     !state.sending &&
     !!draft.value.trim()
   );
@@ -313,11 +315,29 @@ function render(s: ViewState) {
   const status = cacheDetail || "Messages from Microsoft 365.";
   historyStatus.textContent = [status, freshness].filter(Boolean).join(" ");
   notice.classList.toggle("error", !!s.error);
-  noticeText.textContent = s.error || s.note;
+  const message =
+    s.recovery === "signIn" && s.error
+      ? "Sign in to continue with this work or school account."
+      : s.error ||
+        s.note ||
+        (s.updatesPaused && updated
+          ? "Updates paused while this conversation is inactive."
+          : "");
+  if (noticeText.textContent !== message) noticeText.textContent = message;
+  const checkTime =
+    (s.historyCheckFailed || s.updatesPaused) && updated
+      ? `Last checked for new messages ${updated}.`
+      : "";
+  if (lastCheck.textContent !== checkTime) lastCheck.textContent = checkTime;
+  lastCheck.hidden = !checkTime;
   notice.hidden = !noticeText.textContent;
   recover.hidden = !s.error || !s.recovery;
   recover.textContent =
-    s.recovery === "selectAccount" ? "Choose Teams account" : "Show connection";
+    s.recovery === "selectAccount"
+      ? "Choose Teams account"
+      : s.recovery === "signIn"
+        ? "Sign in"
+        : "Show connection";
   recover.disabled = s.busy;
   notice.setAttribute("role", s.error ? "alert" : "status");
   empty.hidden = s.messages.length > 0;
@@ -329,7 +349,11 @@ function render(s: ViewState) {
         : "No messages in this history. Refresh or open Teams to check the conversation.";
   history.setAttribute("aria-busy", String(s.busy));
   // Send each photo once per member, not once per message in long histories.
-  const signature = JSON.stringify([s.messages, s.memberAvatars]);
+  const signature = JSON.stringify([
+    s.messages,
+    s.memberAvatars,
+    s.readThroughAtOpen,
+  ]);
   if (signature !== priorSignature) {
     const atBottom =
       !previous ||
@@ -338,8 +362,12 @@ function render(s: ViewState) {
       oldTop = history.scrollTop;
     const first = previous?.messages[0]?.id,
       last = previous?.messages.at(-1)?.id;
+    const hadDivider = !!rows.querySelector(".unread-divider");
     rows.replaceChildren();
     let lastDay = "";
+    let unreadDivider: HTMLElement | undefined;
+    let previousTime: number | undefined;
+    const readThrough = Date.parse(s.readThroughAtOpen ?? "");
     let priorMessage: ViewState["messages"][number] | undefined;
     for (const m of withMemberAvatars(s.messages, s)) {
       const date = new Date(m.time),
@@ -357,6 +385,17 @@ function render(s: ViewState) {
         lastDay = day;
         priorMessage = undefined;
       }
+      if (
+        !unreadDivider &&
+        previousTime !== undefined &&
+        previousTime <= readThrough &&
+        date.getTime() > readThrough
+      ) {
+        unreadDivider = el("h2", "date unread-divider", "Unread when opened");
+        rows.append(unreadDivider);
+        priorMessage = undefined;
+      }
+      previousTime = date.getTime();
       const row = el("article", "message");
       const continued = continuesMessage(priorMessage, m);
       row.classList.toggle("continued", continued);
@@ -398,6 +437,8 @@ function render(s: ViewState) {
       s.messages.some((m) => m.id === first);
     if (prepended)
       history.scrollTop = oldTop + (history.scrollHeight - oldHeight);
+    else if (!hadDivider && atBottom && unreadDivider)
+      unreadDivider.scrollIntoView({ block: "start" });
     else if (atBottom) history.scrollTop = history.scrollHeight;
     else if (last && s.messages.at(-1)?.id !== last) jump.hidden = false;
     priorSignature = signature;

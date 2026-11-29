@@ -607,3 +607,75 @@ test("the reading footer collapses only when a disabled composer is empty", asyn
   await expect(draft).toBeVisible();
   await expect(draft).toBeEnabled();
 });
+
+test("the unread divider separates the last read message from new replies", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const through = state.messages[2]!.time;
+  const marker = page.getByRole("heading", { name: "Unread when opened" });
+  await render(page, { readThroughAtOpen: through });
+  await expect(marker).toBeVisible();
+  await expect(page.locator(".unread-divider + article")).toContainText(
+    state.messages[3]!.text,
+  );
+  await expect(page.locator(".unread-divider + article .sender")).toBeVisible();
+  await render(page, {
+    readThroughAtOpen: through,
+    messages: [state.messages[3]!],
+  });
+  await expect(marker).toHaveCount(0);
+  await render(page, { readThroughAtOpen: "unknown" });
+  await expect(marker).toHaveCount(0);
+});
+
+test("an expired sign-in keeps history and its last check visible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 340, height: 760 });
+  await page.goto("/?theme=light");
+  const expired: Partial<ViewState> = {
+    backend: "graph",
+    cached: false,
+    accountLabel: "Work or school",
+    historyCheckFailed: true,
+    recovery: "signIn",
+    error: "Sign-in required.",
+    readThroughAtOpen: state.messages[2]!.time,
+  };
+  await render(page, expired);
+  const notice = page.getByRole("alert");
+  await expect(notice).toContainText("Last checked for new messages");
+  await expect(notice).toContainText("2026");
+  await expect(page.locator(".message")).toHaveCount(4);
+  const login = notice.getByRole("button", { name: "Sign in", exact: true });
+  await expect(
+    page.getByRole("button", { name: "Send", exact: true }),
+  ).toBeDisabled();
+  await login.click();
+  expect(await page.evaluate(() => (window as any).sent.at(-1))).toEqual({
+    type: "signIn",
+    scope: "fixture",
+  });
+  await page.screenshot({
+    path: ".impeccable/review/conversation-recovery.png",
+  });
+  await render(page, { ...expired, busy: true });
+  await expect(login).toBeDisabled();
+  await render(page, { ...expired, updated: "" });
+  await expect(notice).not.toContainText("Last checked");
+  await render(page);
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator(".message")).toHaveCount(4);
+});
+
+test("inactive history shows when it was checked and resumes quietly", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await render(page, { updatesPaused: true });
+  await expect(page.locator(".notice")).toContainText("Updates paused");
+  await expect(page.locator(".last-check")).toBeVisible();
+  await render(page, { updatesPaused: false });
+  await expect(page.locator(".notice")).toBeHidden();
+});

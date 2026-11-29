@@ -20,6 +20,8 @@
 
 - Reach CLI selection directly from Chats when the executable is missing.
 - Keep the draft and block another send if a reply receipt identifies a different chat.
+- Refresh the active conversation in the focused window. Opening an unread chat shows where unread messages begin when the history includes the read boundary.
+- Keep sign-in and connection recovery visible during a history retry, with the time of the last successful check for new messages.
 - Keep keyboard focus in the chat list after a refresh removes the focused conversation, and show the send shortcut only when replies are enabled.
 
 ## [0.1.5](https://github.com/rvben/teams-vscode/compare/v0.1.4...v0.1.5) - 2026-10-16

@@ -10,6 +10,10 @@ import {
 } from "./models";
 import { Pending, PendingStore } from "./pending";
 
+function accountError(kind: string): boolean {
+  return kind === "auth" || kind === "desktop_account_ambiguous";
+}
+
 export class Conversation {
   messages: Message[] = [];
   cursor = "";
@@ -26,6 +30,7 @@ export class Conversation {
   pending: Pending | undefined;
   corrupt = false;
   updated = "";
+  historyCheckFailed = false;
   private sequence = 0;
   private abort?: AbortController;
   private alive = true;
@@ -51,11 +56,9 @@ export class Conversation {
     }
     this.changed();
   }
-  async refresh(older = false): Promise<void> {
+  async refresh(older = false, stillActive?: () => boolean): Promise<void> {
     if (this.busy || !this.alive) return;
     this.busy = true;
-    this.error = "";
-    this.errorKind = "";
     const seq = ++this.sequence;
     this.abort = new AbortController();
     this.changed();
@@ -64,6 +67,7 @@ export class Conversation {
         await this.initialize();
       }
       if (!this.alive || seq !== this.sequence) return;
+      if (stillActive && !stillActive()) return;
       const args = [
         "messages",
         "list",
@@ -85,15 +89,40 @@ export class Conversation {
       if (older || !this.initialized) this.cursor = p.cursor;
       this.cached = p.cached;
       this.initialized = true;
-      this.updated = new Date().toISOString();
+      if (!older) {
+        this.updated = new Date().toISOString();
+        this.historyCheckFailed = false;
+        if (
+          accountError(this.operationErrorKind) &&
+          !this.pending &&
+          !this.corrupt
+        ) {
+          this.operationErrorKind = "";
+          this.operationError = "";
+          this.note =
+            "Conversation refreshed. Review your draft before sending.";
+        }
+      }
+      if (
+        !this.historyCheckFailed &&
+        (!older || !accountError(this.errorKind))
+      ) {
+        this.error = "";
+        this.errorKind = "";
+      }
     } catch (e) {
       if (
         this.alive &&
         seq === this.sequence &&
         (e as CliError).kind !== "cancelled"
       ) {
-        this.error = (e as Error).message;
-        this.errorKind = e instanceof CliError ? e.kind : "";
+        if (!older) this.historyCheckFailed = true;
+        const kind = e instanceof CliError ? e.kind : "";
+        // A timeout cannot establish which account will receive the next reply.
+        if (!accountError(this.errorKind) || accountError(kind)) {
+          this.error = (e as Error).message;
+          this.errorKind = kind;
+        }
       }
       throw e;
     } finally {
@@ -126,14 +155,18 @@ export class Conversation {
       throw e;
     }
     this.sendStarting = false;
-    if (!this.alive) {
+    const recovery = this.recovery;
+    if (!this.alive || recovery === "selectAccount" || recovery === "signIn") {
       await this.store.clear(this.scope, pending.operation, true);
+      if (this.alive)
+        throw new CliError(
+          recovery === "signIn" ? "auth" : "desktop_account_ambiguous",
+        );
       return;
     }
     this.pending = pending;
     this.sending = true;
     this.externalSending = false;
-    this.error = "";
     this.operationError = "";
     this.operationErrorKind = "";
     this.note = "";
@@ -264,9 +297,15 @@ export class Conversation {
     this.operationErrorKind = "";
     this.changed();
   }
-  get recovery(): "selectAccount" | "connection" | undefined {
+  get recovery(): "selectAccount" | "connection" | "signIn" | undefined {
     const kind = this.errorKind || this.operationErrorKind;
-    if (kind === "desktop_account_ambiguous") return "selectAccount";
+    if (
+      [this.errorKind, this.operationErrorKind].includes(
+        "desktop_account_ambiguous",
+      )
+    )
+      return "selectAccount";
+    if (kind === "auth" && this.profile.backend === "graph") return "signIn";
     if (kind.startsWith("desktop_")) return "connection";
     return undefined;
   }

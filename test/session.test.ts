@@ -401,3 +401,111 @@ test("closing during send preflight clears its unused claim without submitting",
     assert.equal(calls, 0);
     assert.equal(await store.read("scope"), undefined);
   }));
+
+test("an in-flight history retry keeps account recovery until success", () =>
+  fixture(async (store) => {
+    let resume!: (page: unknown) => void;
+    let calls = 0;
+    const c = new Conversation(
+      {
+        call: async (args) => {
+          assert(!args.includes("send"));
+          if (++calls === 1) throw new CliError("desktop_account_ambiguous");
+          return new Promise((resolve) => {
+            resume = resolve;
+          });
+        },
+      },
+      profile,
+      "chat",
+      "scope",
+      store,
+      () => {},
+    );
+    await assert.rejects(c.refresh());
+    const retry = c.refresh();
+    try {
+      assert.equal(c.recovery, "selectAccount");
+      c.draft = "Synthetic";
+      await assert.rejects(c.send(true), { kind: "desktop_account_ambiguous" });
+    } finally {
+      while (!resume) await new Promise((r) => setTimeout(r, 1));
+      resume({ items: [] });
+      await retry;
+    }
+    assert.equal(c.recovery, undefined);
+  }));
+
+test("loading earlier history preserves the last check for new messages", () =>
+  fixture(async (store) => {
+    const c = new Conversation(
+      { call: async () => ({ items: [], next_cursor: "older" }) },
+      profile,
+      "chat",
+      "scope",
+      store,
+      () => {},
+    );
+    await c.refresh();
+    assert.ok(c.updated);
+    const first = c.updated;
+    await new Promise((r) => setTimeout(r, 5));
+    await c.refresh(true);
+    assert.equal(c.updated, first);
+  }));
+
+test("a successful latest check clears account recovery from a previous send", () =>
+  fixture(async (store) => {
+    let authenticated = false;
+    const c = new Conversation(
+      {
+        async call(args) {
+          if (!authenticated) throw new CliError("desktop_account_ambiguous");
+          return args.includes("send")
+            ? { id: "sent", chatId: "chat" }
+            : { items: [] };
+        },
+      },
+      profile,
+      "chat",
+      "scope",
+      store,
+      () => {},
+    );
+    c.draft = "Synthetic";
+    await c.send(true);
+    assert.equal(c.recovery, "selectAccount");
+    authenticated = true;
+    await c.refresh();
+    assert.equal(c.recovery, undefined);
+    await c.send(true);
+    assert.equal(c.draft, "");
+  }));
+
+test("a timeout during account recovery keeps replies blocked until the account is verified", () =>
+  fixture(async (store) => {
+    let attempt = 0;
+    const c = new Conversation(
+      {
+        call: async () => {
+          attempt++;
+          if (attempt === 1) throw new CliError("desktop_account_ambiguous");
+          if (attempt === 2) throw new CliError("timeout");
+          return { items: [] };
+        },
+      },
+      profile,
+      "chat",
+      "scope",
+      store,
+      () => {},
+    );
+    await assert.rejects(c.refresh());
+    await assert.rejects(c.refresh());
+    assert.equal(c.recovery, "selectAccount");
+    c.draft = "Synthetic";
+    await assert.rejects(c.send(true), { kind: "desktop_account_ambiguous" });
+    assert.equal(attempt, 2);
+    await c.refresh();
+    assert.equal(c.recovery, undefined);
+  }));

@@ -401,7 +401,7 @@
           "minimum": 10,
           "maximum": 300,
           "scope": "machine",
-          "description": "Refresh interval for the visible sidebar and conversation tabs. Hidden views do not poll."
+          "description": "Refresh interval for the visible sidebar and the active conversation in the focused window."
         },
         "teamsCompanion.sendOnEnter": {
           "type": "boolean",

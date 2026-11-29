@@ -30,6 +30,7 @@ export interface Chat {
   kind: string;
   updated?: string;
   unread?: boolean;
+  lastRead?: string;
   avatar?: string;
   memberAvatars?: { senderId: string; avatar: string }[];
 }
@@ -99,6 +100,11 @@ export function chat(v: unknown): Chat {
       .slice(0, 180),
     kind: str(o.chatType),
     updated: str(last.createdDateTime) || str(o.lastUpdatedDateTime),
+    lastRead: Number.isFinite(
+      Date.parse(str(viewpoint.lastMessageReadDateTime)),
+    )
+      ? str(viewpoint.lastMessageReadDateTime)
+      : undefined,
     unread:
       typeof o.isUnread === "boolean"
         ? o.isUnread

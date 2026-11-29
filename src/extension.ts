@@ -63,6 +63,8 @@ interface Tab {
   failures: number;
   retryAt?: number;
   ready?: boolean;
+  readThroughAtOpen?: string;
+  checkAfterSignIn?: boolean;
 }
 const settings = () => vscode.workspace.getConfiguration("teamsCompanion");
 let shutdown: (() => Promise<void>) | undefined;
@@ -913,7 +915,11 @@ export async function activate(context: vscode.ExtensionContext) {
   }
   function update(tab: Tab) {
     const s = tab.session;
-    if (s.recovery === "selectAccount" && active?.name === s.profile.name)
+    if (
+      !s.busy &&
+      s.recovery === "selectAccount" &&
+      active?.name === s.profile.name
+    )
       showConnection("account");
     publish(tab);
   }
@@ -932,6 +938,7 @@ export async function activate(context: vscode.ExtensionContext) {
       readOnly: s.profile.readOnly,
       repliesEnabled: settings().get("repliesEnabled", false),
       messages: s.messages,
+      readThroughAtOpen: tab.readThroughAtOpen,
       cursor: s.cursor,
       draft: s.draft,
       busy: s.busy,
@@ -940,15 +947,28 @@ export async function activate(context: vscode.ExtensionContext) {
       recovery: s.recovery,
       note: s.note,
       updated: s.updated,
+      historyCheckFailed: s.historyCheckFailed,
+      updatesPaused: !canPoll(tab),
       pending: !!s.pending || s.corrupt,
       canCheck: !!s.pending?.clientId,
       sendOnEnter: settings().get("sendOnEnter", false),
     };
     void tab.panel?.webview.postMessage({ type: "state", state });
   }
+  function canPoll(tab: Tab) {
+    return tab.panel?.active && vscode.window.state.focused;
+  }
+  context.subscriptions.push(
+    vscode.window.onDidChangeWindowState(() => {
+      for (const tab of tabs.values()) {
+        schedule(tab);
+        if (tab.panel?.visible) publish(tab);
+      }
+    }),
+  );
   function schedule(tab: Tab) {
     clearTimeout(tab.timer);
-    if (!tab.panel?.visible) return;
+    if (!canPoll(tab)) return;
     const delay = Math.min(
       300,
       Math.max(10, settings().get<number>("pollIntervalSeconds", 30)) *
@@ -956,9 +976,10 @@ export async function activate(context: vscode.ExtensionContext) {
     );
     tab.timer = setTimeout(
       async () => {
-        if (tab.panel?.visible && !tab.session.busy && !tab.session.sending) {
+        if (canPoll(tab) && !tab.session.busy && !tab.session.sending) {
           try {
-            await tab.session.refresh();
+            tab.checkAfterSignIn = false;
+            await tab.session.refresh(false, () => !!canPoll(tab));
             tab.failures = 0;
             tab.retryAt = undefined;
           } catch (e) {
@@ -969,7 +990,12 @@ export async function activate(context: vscode.ExtensionContext) {
         }
         schedule(tab);
       },
-      Math.max(delay * 1000, (tab.retryAt ?? 0) - Date.now()),
+      Math.max(
+        tab.checkAfterSignIn && !tab.session.busy && !tab.session.sending
+          ? 0
+          : delay * 1000,
+        (tab.retryAt ?? 0) - Date.now(),
+      ),
     );
   }
   async function openChat(value?: Chat, requestedProfile?: string) {
@@ -1010,7 +1036,9 @@ export async function activate(context: vscode.ExtensionContext) {
       update(tab);
     }
     if (tab?.panel) {
+      if (value.unread === true) tab.readThroughAtOpen = value.lastRead;
       tab.panel.reveal();
+      await tab.session.refresh().catch(() => {});
       return;
     }
     if (!tab) {
@@ -1042,6 +1070,8 @@ export async function activate(context: vscode.ExtensionContext) {
       },
     );
     current.panel = panel;
+    current.readThroughAtOpen =
+      value.unread === true ? value.lastRead : undefined;
     panel.iconPath = vscode.Uri.joinPath(
       context.extensionUri,
       "media",
@@ -1096,6 +1126,9 @@ export async function activate(context: vscode.ExtensionContext) {
             case "connect":
               await connection("connect", s.profile);
               break;
+            case "signIn":
+              if (s.recovery === "signIn") await signIn(s.profile);
+              break;
             case "selectAccount":
               await chooseDesktopAccount(s.profile, current.chat);
               break;
@@ -1121,6 +1154,7 @@ export async function activate(context: vscode.ExtensionContext) {
         selectedChat = current.chat.id;
         renderSidebar();
       }
+      if (panel.visible) publish(current);
       schedule(current);
     });
     panel.webview.html = html(
@@ -1519,8 +1553,8 @@ export async function activate(context: vscode.ExtensionContext) {
         },
       );
       for (const tab of tabs.values())
-        if (tab.session.profile.name === profile.name && tab.panel?.visible)
-          void tab.session.refresh().catch(() => {});
+        if (tab.session.profile.name === profile.name && canPoll(tab))
+          void tab.session.refresh(false, () => !!canPoll(tab)).catch(() => {});
     },
     busy: (value) => {
       connectionBusy = value;
@@ -1809,6 +1843,17 @@ export async function activate(context: vscode.ExtensionContext) {
       if (value !== terminal) return;
       closed.dispose();
       setupTerminals--;
+      if (value.exitStatus?.code === 0) {
+        for (const tab of tabs.values()) {
+          if (
+            tab.session.profile.name === profile.name &&
+            tab.session.recovery === "signIn"
+          ) {
+            tab.checkAfterSignIn = true;
+            schedule(tab);
+          }
+        }
+      }
       void cliUpgrade.apply();
     });
     context.subscriptions.push(closed);
@@ -2241,6 +2286,8 @@ export async function activate(context: vscode.ExtensionContext) {
         while (loading) await new Promise((r) => setTimeout(r, 20));
       },
       openFirst: () => openChat(chats[0]),
+      unreadChats: () =>
+        chats.filter((item) => item.unread).map((item) => item.id),
       connection: () => ({ state: connectionState, busy: connectionBusy }),
       cliDetails: () => ({
         version,

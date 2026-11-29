@@ -71,6 +71,11 @@ test("unread state is only inferred when read and message timestamps are known",
     },
   });
   assert.equal(c.unread, true);
+  assert.equal(c.lastRead, "2026-10-14T09:00:00Z");
+  assert.equal(
+    chat({ viewpoint: { lastMessageReadDateTime: "unknown" } }).lastRead,
+    undefined,
+  );
   assert.equal(filterChats([c], "release windows", "unread").length, 1);
   assert.equal(filterChats([c], "mac", "groups").length, 0);
   assert.equal(

@@ -29,6 +29,7 @@ export const inbound = new Set([
   "openTeams",
   "connect",
   "selectAccount",
+  "signIn",
   "connection",
 ]);
 export function validInbound(

@@ -28,31 +28,36 @@ await writeFile(
     "security.workspace.trust.enabled": false,
   }),
 );
+const historyReads = join(temp, "history-reads.txt");
+await writeFile(historyReads, "");
 try {
-  await runTests({
-    vscodeExecutablePath: process.env.VSCODE_EXECUTABLE,
-    extensionDevelopmentPath: root,
-    extensionTestsPath: join(root, ".local-research/host-test.cjs"),
-    extensionTestsEnv: {
-      TEAMS_COMPANION_TEST_FIXTURE: join(root, "test", "fake-cli.cjs"),
-    },
-    launchArgs: [
-      "--user-data-dir",
-      join(temp, "user"),
-      "--extensions-dir",
-      join(temp, "extensions"),
-      "--skip-welcome",
-      "--skip-release-notes",
-      "--disable-telemetry",
-      "--disable-updates",
-      "--disable-extensions",
-      // Keep webview startup deterministic when the isolated window is occluded.
-      "--disable-renderer-backgrounding",
-      "--disable-background-timer-throttling",
-      "--disable-backgrounding-occluded-windows",
-      "--disable-workspace-trust",
-    ],
-  });
+  for (const phase of ["initial", "restart"])
+    await runTests({
+      vscodeExecutablePath: process.env.VSCODE_EXECUTABLE,
+      extensionDevelopmentPath: root,
+      extensionTestsPath: join(root, ".local-research/host-test.cjs"),
+      extensionTestsEnv: {
+        TEAMS_COMPANION_TEST_PHASE: phase,
+        TEAMS_COMPANION_TEST_HISTORY_READS: historyReads,
+        TEAMS_COMPANION_TEST_FIXTURE: join(root, "test", "fake-cli.cjs"),
+      },
+      launchArgs: [
+        "--user-data-dir",
+        join(temp, "user"),
+        "--extensions-dir",
+        join(temp, "extensions"),
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--disable-telemetry",
+        "--disable-updates",
+        "--disable-extensions",
+        // Keep webview startup deterministic when the isolated window is occluded.
+        "--disable-renderer-backgrounding",
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-workspace-trust",
+      ],
+    });
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

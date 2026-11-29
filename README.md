@@ -81,7 +81,7 @@ Copies downloaded by the extension, including older downloads already selected i
 | `teamsCompanion.cliPath`             | empty   | Absolute executable path; otherwise PATH or the verified download. Machine-scoped, never a workspace command.                     |
 | `teamsCompanion.autoUpdateCli`       | `true`  | Upgrade extension-managed CLI copies to the tested version when idle. External installations are preserved.                       |
 | `teamsCompanion.repliesEnabled`      | `false` | Permit replies when the CLI profile allows them.                                                                                  |
-| `teamsCompanion.pollIntervalSeconds` | `30`    | Visible sidebar and conversation refresh interval, 10 to 300 seconds. Hidden views pause polling; conversation failures back off. |
+| `teamsCompanion.pollIntervalSeconds` | `30`    | Refresh interval from 10 to 300 seconds for the visible sidebar and the active conversation in the focused window. Conversation failures increase the time between checks. |
 | `teamsCompanion.sidebarLayout`       | `teams` | Choose Teams, Compact, or Comfortable sidebar rows.                                                                               |
 | `teamsCompanion.checkForUpdates`     | `false` | Opt in to a daily check for stable GitHub downloads.                                                                              |
 | `teamsCompanion.sendOnEnter`         | `false` | Send with Enter; Shift+Enter inserts a line.                                                                                      |

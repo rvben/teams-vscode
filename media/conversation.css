@@ -255,6 +255,14 @@ h1 {
   white-space: nowrap;
   border: 0;
 }
+.notice .last-check {
+  margin: 2px 0 0;
+  font-size: 0.92rem;
+  color: var(--vscode-descriptionForeground);
+}
+.date.unread-divider {
+  color: var(--vscode-textLink-foreground, var(--vscode-foreground));
+}
 .notice.error {
   color: var(--vscode-errorForeground);
 }
