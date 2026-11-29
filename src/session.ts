@@ -145,7 +145,11 @@ export class Conversation {
           { profile: this.profile.name, body, mutation: true },
         ),
       );
-      if (!str(result.id)) throw new CliError("protocol", true);
+      if (
+        !str(result.id) ||
+        ("chatId" in result && result.chatId !== this.chatId)
+      )
+        throw new CliError("protocol", true);
       if (
         result.delivery_state === "unknown" ||
         result.delivery_state === "failed"

@@ -92,6 +92,40 @@ test("failed or unknown delivery returned with an ID stays guarded", () =>
     assert(c.pending);
     assert.equal(c.draft, "Synthetic");
   }));
+test("a send receipt for another chat preserves the draft and blocks retries after restart", () =>
+  fixture(async (store, root) => {
+    let sends = 0;
+    const api: Api = {
+      async call(args) {
+        if (!args.includes("send")) return { items: [] };
+        sends++;
+        return {
+          chatId: "another-chat",
+          id: "accepted",
+          clientMessageId: "100000000000000001",
+          delivery_state: "delivered",
+        };
+      },
+    };
+    const c = new Conversation(api, profile, "chat", "scope", store, () => {});
+    c.draft = "Synthetic reply";
+    await c.send(true);
+    assert.equal(c.draft, "Synthetic reply");
+    assert.equal(c.pending?.state, "unknown");
+    assert.ok(!c.pending?.clientId);
+    const reopened = new Conversation(
+      api,
+      profile,
+      "chat",
+      "scope",
+      new PendingStore(root),
+      () => {},
+    );
+    await reopened.initialize();
+    reopened.draft = "Synthetic reply";
+    await assert.rejects(reopened.send(true), /previous send/);
+    assert.equal(sends, 1);
+  }));
 test("unknown send is never automatically retried; absent reconciliation is not failure", () =>
   fixture(async (store) => {
     let sends = 0;
