@@ -14,6 +14,10 @@
 - Reach CLI selection directly from Chats when the executable is missing.
 - Keep keyboard focus in the chat list after a refresh removes the focused conversation, and show the send shortcut only when replies are enabled.
 
+### Added
+
+- prepare Teams Companion for stable Marketplace distribution ([b9daab7](https://github.com/rvben/teams-vscode/commit/b9daab73465a93261eef294efe83324b311de462))
+
 ## [0.1.5](https://github.com/rvben/teams-vscode/compare/v0.1.4...v0.1.5) - 2026-10-16
 
 ### Added
