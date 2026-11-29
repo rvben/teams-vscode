@@ -7,6 +7,7 @@
 ### Added
 
 - Sign in to a Graph profile in the browser or with a device code. Request channel history separately when you need it.
+- add Graph sign-in choices and refine chat views ([8a3ac3e](https://github.com/rvben/teams-vscode/commit/8a3ac3e27eed2bb5889079fb95d4d3c912a8e52a))
 
 ### Changed
 
