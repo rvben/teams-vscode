@@ -1644,7 +1644,7 @@ export async function activate(context: vscode.ExtensionContext) {
       set: async (key, value) => {
         await context.globalState.update(key, value);
       },
-      enabled: () => settings().get<boolean>("checkForUpdates", true),
+      enabled: () => settings().get<boolean>("checkForUpdates", false),
       fetch: fetchReleases,
       available: async (release) => {
         const choice = await vscode.window.showInformationMessage(
@@ -1663,7 +1663,7 @@ export async function activate(context: vscode.ExtensionContext) {
       },
       current: async () => {
         await vscode.window.showInformationMessage(
-          "Teams Companion is up to date. No newer downloadable release is available.",
+          "No newer stable VSIX is available on GitHub.",
         );
       },
       failed: async () => {

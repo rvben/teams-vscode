@@ -1,3 +1,5 @@
+@import "./avatars.css";
+
 :root {
   color-scheme: light dark;
   font-family: var(--vscode-font-family, sans-serif);
@@ -33,6 +35,9 @@ summary:focus-visible,
 .history:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 2px;
+}
+.history:focus-visible {
+  outline-offset: -2px;
 }
 button:disabled {
   cursor: default;
@@ -121,10 +126,10 @@ button:disabled {
   );
 }
 h1 {
-  font-size: 1.2rem;
+  font-size: 1.35rem;
   line-height: 1.35;
   font-weight: 600;
-  margin: 0 0 4px;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 .context,
@@ -253,6 +258,12 @@ h1 {
 .notice.error {
   color: var(--vscode-errorForeground);
 }
+.timeline {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 80px;
+}
 .history {
   flex: 1;
   min-height: 80px;
@@ -363,8 +374,8 @@ h1 {
   line-height: 1.4;
 }
 .sender {
-  color: var(--vscode-descriptionForeground);
-  font-weight: 400;
+  font-weight: 600;
+  color: var(--vscode-editor-foreground);
   overflow-wrap: anywhere;
 }
 .time {
@@ -378,7 +389,7 @@ h1 {
   min-width: 0;
   max-width: 100%;
   padding: 9px 12px;
-  border-radius: 0 7px 7px 7px;
+  border-radius: 2px 9px 9px 9px;
   background: color-mix(
     in srgb,
     var(--vscode-editor-foreground) 6%,
@@ -412,27 +423,43 @@ h1 {
 }
 .composer {
   border-top: 1px solid var(--vscode-panel-border);
-  padding: 12px 0 16px;
+  padding: 12px 0 14px;
 }
 .composer-label {
   display: block;
   font-weight: 600;
   margin-bottom: 8px;
 }
+.compose-box {
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  background: var(--vscode-input-background);
+}
+.compose-box:has(textarea:focus-visible) {
+  border-color: var(--vscode-focusBorder);
+}
 textarea {
   display: block;
   width: 100%;
   resize: none;
-  min-height: 72px;
+  min-height: 44px;
   max-height: 220px;
   padding: 10px;
   line-height: 1.5;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
-  border-radius: 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   caret-color: var(--vscode-input-foreground);
   scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+}
+textarea:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  .compose-box:has(textarea:focus-visible) {
+    outline: 2px solid Highlight;
+  }
 }
 textarea::placeholder {
   color: var(--vscode-input-placeholderForeground);
@@ -445,7 +472,7 @@ textarea:disabled {
   align-items: center;
   gap: 12px;
   justify-content: space-between;
-  margin-top: 8px;
+  padding: 3px 8px 7px 10px;
 }
 .help {
   line-height: 1.5;
@@ -453,8 +480,8 @@ textarea:disabled {
 }
 .jump {
   position: absolute;
-  right: 38px;
-  bottom: 210px;
+  right: 14px;
+  bottom: 10px;
   border: 1px solid var(--vscode-focusBorder);
 }
 @media (max-width: 520px) {

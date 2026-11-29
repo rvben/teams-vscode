@@ -1,0 +1,30 @@
+[data-tone="iris"] {
+  --avatar-ink: var(--vscode-charts-purple, #a389df);
+}
+[data-tone="jade"] {
+  --avatar-ink: var(--vscode-charts-green, #52a993);
+}
+[data-tone="amber"] {
+  --avatar-ink: var(--vscode-charts-orange, #c89254);
+}
+[data-tone="rose"] {
+  --avatar-ink: var(--vscode-charts-red, #d8869b);
+}
+[data-tone="ocean"] {
+  --avatar-ink: var(--vscode-charts-blue, #559dc4);
+}
+
+@media (forced-colors: none) {
+  body:not(.vscode-high-contrast):not(.vscode-high-contrast-light) [data-tone] {
+    background: color-mix(
+      in srgb,
+      var(--avatar-ink) 23%,
+      var(--vscode-editor-background)
+    );
+    color: color-mix(
+      in srgb,
+      var(--vscode-editor-foreground) 90%,
+      var(--avatar-ink)
+    );
+  }
+}

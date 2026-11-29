@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, copyFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 await mkdir("dist", { recursive: true });
 await Promise.all([
   build({
@@ -27,6 +27,9 @@ await Promise.all([
     outfile: "dist/sidebar.js",
     sourcemap: false,
   }),
-  copyFile("media/conversation.css", "dist/conversation.css"),
-  copyFile("media/sidebar.css", "dist/sidebar.css"),
+  build({
+    entryPoints: ["media/conversation.css", "media/sidebar.css"],
+    bundle: true,
+    outdir: "dist",
+  }),
 ]);

@@ -15,6 +15,13 @@ export function initials(name: string): string {
         .toLocaleUpperCase()
     : "?";
 }
+const tones = ["iris", "jade", "amber", "rose", "ocean"] as const;
+export function avatarTone(name: string): string {
+  let hash = 0;
+  for (const char of name.normalize())
+    hash = (Math.imul(hash, 31) + char.codePointAt(0)!) | 0;
+  return tones[(hash >>> 0) % tones.length]!;
+}
 // Avatars stay local to the webview. No tracking URLs, SVG or authenticated URLs.
 export function avatarData(value: unknown): string {
   return typeof value === "string" &&

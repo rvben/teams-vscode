@@ -270,3 +270,35 @@ test("narrow sidebar gives search the full row without duplicating native title 
     path: ".impeccable/review/sidebar-toolbar-narrow.png",
   });
 });
+
+test("refresh keeps the chat list keyboard accessible when the focused chat disappears", async ({
+  page,
+}) => {
+  await page.goto("/sidebar");
+  await render(page);
+  const rows = page.getByRole("option");
+  await rows.nth(1).focus();
+  await render(page, { chats: [state.chats[2]!] });
+  await expect(rows.first()).toHaveAttribute("tabindex", "0");
+  await expect(rows.first()).toBeFocused();
+  await render(page, { chats: [] });
+  await expect(page.getByRole("searchbox")).toBeFocused();
+});
+
+test("first run with no CLI opens the native CLI selection actions", async ({
+  page,
+}) => {
+  await page.goto("/sidebar");
+  await render(page, {
+    ready: false,
+    profile: "",
+    canSwitchProfile: false,
+    connection: "cli",
+    chats: [],
+    error: "Teams CLI is unavailable.",
+  });
+  await page.getByRole("button", { name: "Choose a CLI" }).click();
+  expect(await page.evaluate(() => (window as any).sent.at(-1).type)).toBe(
+    "connection",
+  );
+});

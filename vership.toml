@@ -3,9 +3,9 @@ branch = "main"
 
 [checks]
 lint = true
-lint_command = "npm run check"
+lint_command = "make check"
 tests = true
-test_command = "npm test && npm run build && npm run test:ui && npm run test:host && npm run package"
+test_command = "make test-all"
 
 # Vership prepares versions and Git releases. VSIX packaging is checked above;
 # Marketplace publication requires a separate approved publication workflow.

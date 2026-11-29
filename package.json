@@ -1,10 +1,9 @@
 {
   "name": "teams-companion",
-  "displayName": "Teams Companion (Experimental)",
-  "description": "Experimental Teams conversations and replies in editor tabs, using Teams CLI.",
+  "displayName": "Teams Companion",
+  "description": "Read Microsoft Teams chats, find conversations, and reply from a VS Code editor tab.",
   "version": "0.1.5",
   "publisher": "rvben",
-  "preview": true,
   "private": true,
   "license": "MIT",
   "repository": {
@@ -22,8 +21,10 @@
     "Other"
   ],
   "keywords": [
-    "teams",
+    "microsoft teams",
     "chat",
+    "messaging",
+    "collaboration",
     "teams-cli"
   ],
   "main": "./dist/extension.js",
@@ -47,8 +48,8 @@
     "test:ui": "playwright test",
     "test:host": "node scripts/test-host.mjs",
     "vscode:prepublish": "npm run check && npm run build && node scripts/licenses.mjs",
-    "format": "prettier --write src test scripts media/conversation.css *.json *.ts *.md .vscode/*.json .github/workflows/*.yml",
-    "package": "vsce package --no-dependencies --pre-release && node scripts/verify-package.mjs"
+    "format": "prettier --write src test scripts media/*.css *.json *.ts *.md .vscode/*.json .github/workflows/*.yml",
+    "package": "vsce package --no-dependencies --githubBranch main && node scripts/verify-package.mjs"
   },
   "contributes": {
     "commands": [
@@ -171,7 +172,7 @@
       },
       {
         "command": "teams.checkForUpdates",
-        "title": "Check for Extension Updates",
+        "title": "Check for GitHub Release",
         "category": "Teams"
       },
       {
@@ -204,7 +205,7 @@
         {
           "id": "teams.cli",
           "name": "CLI",
-          "visibility": "visible"
+          "visibility": "collapsed"
         }
       ]
     },
@@ -425,9 +426,9 @@
         },
         "teamsCompanion.checkForUpdates": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "scope": "application",
-          "description": "Check public GitHub release metadata at most once a day when Teams Companion activates. Includes experimental releases for this experimental extension. No Teams account data is sent. Updates are installed manually from the release page."
+          "description": "Check GitHub for stable VSIX downloads at most once a day. Useful for manual installations. Marketplace updates follow your VS Code extension update settings."
         },
         "teamsCompanion.keepBrowserRunning": {
           "type": "boolean",
@@ -461,5 +462,10 @@
     "prettier": "^3.9.10",
     "tsx": "^4.20.6",
     "typescript": "~5.9.3"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#292542",
+    "theme": "dark"
   }
 }

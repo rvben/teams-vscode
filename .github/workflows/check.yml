@@ -25,14 +25,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
-      - run: npm run package
+      - run: make deps
+      - run: make check
+      - run: make test
+      - run: make package
       - if: runner.os == 'Linux'
-        run: npx playwright install --with-deps chromium
+        run: make browser-deps
       - if: runner.os == 'Linux'
-        run: npm run test:ui
+        run: make test-ui
       - if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:host
+        run: make test-host-headless

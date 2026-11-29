@@ -128,6 +128,10 @@ test("legacy managed selections are recognized and verified without taking over 
       "A remembered upgrade survives removal of its obsolete original binary",
     );
     await writeFile(path, bytes, { mode: 0o700 });
+    await assert.rejects(
+      resolveCliSelection(join(root, "missing-cli"), root),
+      /The selected Teams CLI is unavailable/,
+    );
     const custom = join(root, "custom-cli");
     await writeFile(custom, "user CLI", { mode: 0o700 });
     assert.equal(

@@ -1,6 +1,6 @@
 import type { ViewState } from "../protocol";
 import { continuesMessage, withMemberAvatars } from "../conversation-model";
-import { avatarData, initials } from "../sidebar-model";
+import { avatarData, avatarTone, initials } from "../sidebar-model";
 declare function acquireVsCodeApi(): { postMessage(value: unknown): void };
 const vscode = acquireVsCodeApi();
 const scope = document.body.dataset.scope ?? "";
@@ -29,6 +29,7 @@ function button(
 }
 function avatar(name: string, photo: unknown, cls: string): HTMLSpanElement {
   const root = el("span", `person-avatar ${cls}`);
+  root.dataset.tone = avatarTone(name);
   root.setAttribute("aria-hidden", "true");
   root.append(el("span", "avatar-initials", initials(name)));
   const data = avatarData(photo);
@@ -205,7 +206,7 @@ const composerLabel = el("label", "composer-label", "Reply");
 composerLabel.htmlFor = "draft";
 const draft = el("textarea");
 draft.id = "draft";
-draft.rows = 3;
+draft.rows = 1;
 draft.maxLength = 32_000;
 draft.placeholder = "Write a reply…";
 draft.setAttribute("aria-describedby", "composer-help");
@@ -215,8 +216,12 @@ help.id = "composer-help";
 const send = button("Send", sendMessage, "primary");
 const enable = button("Enable replies…", () => post("enableReplies"));
 footerRow.append(help, enable, send);
-footer.append(composerLabel, draft, footerRow);
-app.append(header, historyStatus, notice, history, jump, pending, footer);
+const composeBox = el("div", "compose-box");
+composeBox.append(draft, footerRow);
+footer.append(composerLabel, composeBox);
+const timeline = el("div", "timeline");
+timeline.append(history, jump);
+app.append(header, historyStatus, notice, timeline, pending, footer);
 let state: ViewState | undefined,
   locallySending = false,
   priorSignature = "";
@@ -255,7 +260,7 @@ draft.addEventListener("keydown", (e) => {
 });
 function resize() {
   draft.style.height = "auto";
-  draft.style.height = `${Math.min(220, Math.max(72, draft.scrollHeight))}px`;
+  draft.style.height = `${Math.min(220, Math.max(44, draft.scrollHeight + 2))}px`;
 }
 history.addEventListener("scroll", () => {
   if (history.scrollHeight - history.scrollTop - history.clientHeight < 60)
@@ -416,9 +421,11 @@ function render(s: ViewState) {
     ? "Choose a connection that allows replies."
     : s.pending
       ? "Sending is paused until the previous send is reviewed."
-      : s.sendOnEnter
-        ? "Enter to send · Shift+Enter for a new line"
-        : `${navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}+Enter to send · Enter for a new line`;
+      : !s.repliesEnabled
+        ? "Enable replies to write in this conversation."
+        : s.sendOnEnter
+          ? "Enter to send · Shift+Enter for a new line"
+          : `${navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}+Enter to send · Enter for a new line`;
   enable.hidden = s.repliesEnabled || s.readOnly;
   send.hidden = s.readOnly || !s.repliesEnabled;
   send.textContent = s.sending ? "Sending…" : "Send";

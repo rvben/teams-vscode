@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Read chats in a wider sidebar with color-coded initials and a compact reply composer. The CLI details section starts collapsed.
+- Install a stable VSIX with a Marketplace icon. VS Code manages Marketplace updates. For manual installations, enable `teamsCompanion.checkForUpdates` to receive GitHub release notifications.
+
+### Fixed
+
+- Reach CLI selection directly from Chats when the executable is missing.
+- Keep keyboard focus in the chat list after a refresh removes the focused conversation, and show the send shortcut only when replies are enabled.
+
 ## [0.1.5](https://github.com/rvben/teams-vscode/compare/v0.1.4...v0.1.5) - 2026-10-16
 
 ### Added

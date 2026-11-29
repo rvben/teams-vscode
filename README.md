@@ -1,21 +1,19 @@
-# Teams Companion for VS Code
+# Teams Companion
 
-**Experimental pre-release.** [Download the experimental build](https://github.com/rvben/teams-vscode/releases) and install its VSIX using **Extensions → … → Install from VSIX**. The package carries pre-release metadata and an Experimental display name. Distribution is through GitHub; installing the VSIX does not enroll you in automatic Marketplace updates.
+Read a Microsoft Teams conversation beside your code. Find a chat in the sidebar, open it in an editor tab, and keep your place while new messages arrive. Each tab stays tied to the account that opened it.
 
-Read Teams conversations in editor tabs and write a reply beside your code. A theme-aware sidebar lists chats; each conversation stays bound to the profile shown in its title.
+![Teams Companion in VS Code, with a searchable chat list and an open conversation](media/store/conversation.png)
 
-This is a desktop VS Code extension backed by [Teams CLI](https://github.com/rvben/teams-cli). It supports Microsoft Graph profiles and the CLI's experimental desktop backend for personal and work/school Teams. Desktop history comes from Teams' local cache and can be incomplete.
+- **Find a conversation.** Search loaded chats, filter for groups or unread messages, and move through the results with the arrow keys.
+- **Catch up.** Read messages grouped by sender and date. Load older history or jump to the newest reply.
+- **Reply deliberately.** Enable replies on a writable profile, draft in the editor, and send with Cmd+Enter on macOS or Ctrl+Enter on Windows and Linux.
 
-- Keep conversations in editor tabs, with plain-text replies and a deliberate send shortcut.
-- Choose a Teams, Compact, or Comfortable sidebar with local avatars, previews, and search.
-- Start a one-to-one conversation with New Message, with guards against uncertain sends and duplicate requests.
+Teams Companion is an independent desktop extension powered by [Teams CLI](https://github.com/rvben/teams-cli). Microsoft Graph supports work or school accounts. The experimental desktop connection also supports personal accounts and reads the history available in the local Teams cache.
 
-This is an independent project and is not affiliated with Microsoft.
+## Get started
 
-## Install locally
-
-1. Download the VSIX from the [experimental release](https://github.com/rvben/teams-vscode/releases). For an integrity check, compare its SHA-256 hash with the attached `SHA256SUMS`. Install it using **Extensions → … → Install from VSIX**.
-2. Open the Teams activity-bar view. Select an existing CLI executable, or choose **Download verified CLI** to download version 0.2.3 from the CLI's official GitHub release. The extension checks the archive against the release checksum pinned in the extension before extracting it into extension storage.
+1. In desktop VS Code, install **Teams Companion** by **rvben**. For a downloaded VSIX, choose **Extensions > Install from VSIX**. GitHub releases include a SHA-256 checksum for the download.
+2. Open **Teams** in the activity bar. If the CLI is missing, click **Choose a CLI**. Select an existing executable or choose **Download verified CLI** to download version 0.2.3 from the CLI's official GitHub release. The extension checks the archive against the release checksum pinned in the extension before extracting it into extension storage.
 3. In **Chats → …**, choose **Guided Account Setup**. A dedicated VS Code terminal runs the CLI’s setup wizard, checks which connections work on this computer, and walks through account choice and sign-in. On success, the extension selects the resulting profile and refreshes Chats. You can also use **Connect Teams Desktop** in **Connection** for the signed-in desktop app, or **Advanced Profile Setup** for Graph and manual profiles.
 4. Open a conversation from the sidebar or use **Teams: Find Conversation**.
 
@@ -35,13 +33,15 @@ The extension runs in the **local UI extension host**. In a WSL, SSH, or contain
 
 ## Make the sidebar yours
 
-In the **Chats …** menu, choose **Change Sidebar Layout** to switch instantly between three layouts. The same choice is available in Settings as `teamsCompanion.sidebarLayout`:
+In the **Chats …** menu, choose **Change Sidebar Layout** to switch instantly between three layouts. The same choice is available in Settings as `teamsCompanion.sidebarLayout`.
 
 | Layout      | Conversation rows                                              |
 | ----------- | -------------------------------------------------------------- |
 | Teams       | Avatars, one-line previews, timestamps and unread indicators.  |
 | Compact     | Smaller avatars and single-line rows for a longer list.        |
 | Comfortable | Larger avatars and two-line previews with more breathing room. |
+
+![Light theme showing the chat list and reply composer](media/store/light.png)
 
 Your choice persists across windows. Switching layouts keeps the selected profile, open conversation tabs and drafts intact. Use **Search loaded chats**, **Unread**, or **Groups** to narrow the current list. **Load more conversations** expands that list; search does not query all Teams history. Arrow keys move between rows; Enter opens a conversation. Refreshing keeps your scroll position.
 
@@ -76,21 +76,21 @@ Copies downloaded by the extension, including older downloads already selected i
 
 ## Settings and troubleshooting
 
-| Setting                              | Default | Purpose                                                                                                                        |
-| ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `teamsCompanion.cliPath`             | empty   | Absolute executable path; otherwise PATH or the verified download. Machine-scoped, never a workspace command.                  |
-| `teamsCompanion.autoUpdateCli`       | `true`  | Upgrade extension-managed CLI copies to the tested version when idle. External installations are preserved.                    |
-| `teamsCompanion.repliesEnabled`      | `false` | Permit replies when the CLI profile allows them.                                                                               |
-| `teamsCompanion.pollIntervalSeconds` | `30`    | Visible sidebar and conversation refresh interval, 10–300 seconds. Hidden views pause polling; conversation failures back off. |
-| `teamsCompanion.sidebarLayout`       | `teams` | Choose Teams, Compact, or Comfortable sidebar rows.                                                                            |
-| `teamsCompanion.checkForUpdates`     | `true`  | Check public GitHub releases at most daily when activated; disable automatic checks here.                                      |
-| `teamsCompanion.sendOnEnter`         | `false` | Send with Enter; Shift+Enter inserts a line.                                                                                   |
+| Setting                              | Default | Purpose                                                                                                                           |
+| ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `teamsCompanion.cliPath`             | empty   | Absolute executable path; otherwise PATH or the verified download. Machine-scoped, never a workspace command.                     |
+| `teamsCompanion.autoUpdateCli`       | `true`  | Upgrade extension-managed CLI copies to the tested version when idle. External installations are preserved.                       |
+| `teamsCompanion.repliesEnabled`      | `false` | Permit replies when the CLI profile allows them.                                                                                  |
+| `teamsCompanion.pollIntervalSeconds` | `30`    | Visible sidebar and conversation refresh interval, 10 to 300 seconds. Hidden views pause polling; conversation failures back off. |
+| `teamsCompanion.sidebarLayout`       | `teams` | Choose Teams, Compact, or Comfortable sidebar rows.                                                                               |
+| `teamsCompanion.checkForUpdates`     | `false` | Opt in to a daily check for stable GitHub downloads.                                                                              |
+| `teamsCompanion.sendOnEnter`         | `false` | Send with Enter; Shift+Enter inserts a line.                                                                                      |
 
 Run **Teams: Show Connection Diagnostics** for an output channel containing allowlisted host/backend/error metadata. It excludes message bodies, raw CLI output, account identities, tokens, profile names, and chat IDs. For account or cache issues, open Teams itself and refresh there. The extension shows history under the account selected by the CLI; it cannot independently verify a desktop account's identity. Avoid switching Teams accounts during an active send.
 
 No telemetry is collected. Normal reads and sends go through the chosen CLI backend. Downloads and extension update checks contact GitHub using a generic User-Agent, without Teams account data.
 
-**Teams: Check for Extension Updates** checks manually even when automatic checks are disabled. Notifications include downloadable experimental releases, offer **View release** and **Skip this version**, and never install or execute an update automatically. To update, download the VSIX from the release page and install it through **Extensions → … → Install from VSIX**. Automatic checks run at most once per day when the extension activates; network failures stay quiet and can be retried manually.
+Marketplace installations use VS Code's extension update settings. For manual VSIX installations, **Teams: Check for GitHub Release** looks for a newer stable download. Enable `teamsCompanion.checkForUpdates` to receive these notifications automatically at most once a day.
 
 **Open Teams** opens the appropriate Teams website in your browser. No conversation body or identifier is placed in that URL.
 
@@ -99,18 +99,13 @@ No telemetry is collected. Normal reads and sends go through the chosen CLI back
 Node.js 22 or newer:
 
 ```sh
-npm ci
-npm run check
-npm test
-npm run build
-npm run test:ui
-npm run test:host
-npm run package
+make deps
+make check test-all
 ```
 
 The UI suite uses Playwright Chromium; install it with `npx playwright install chromium`, or set `CHROME_PATH` to an existing Chrome for Testing / headless-shell binary. On macOS, avoid launching system Chrome for automated checks. The extension-host suite downloads and caches an official VS Code test build; set `VSCODE_EXECUTABLE` to test an existing installation instead. It uses isolated user data and synthetic fixtures, with real writes disabled in the fake CLI. Desktop setup and connection regression tests use an in-memory host and cannot restart Teams. F5 opens a separate Extension Development Host.
 
-The VSIX includes only bundled runtime code, theme stylesheets, the activity-bar SVG, this README, changelog, licenses, and manifest. Tests, synthetic data, local research, design documents, and screenshots are excluded. Packaging is local; it does not publish to the Marketplace.
+The VSIX includes only bundled runtime code, theme stylesheets, the extension and activity-bar icons, this README, changelog, licenses, and manifest. Tests, synthetic data, local research, design documents, and screenshots are excluded. Packaging is local; it does not publish to the Marketplace.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for test and release instructions, [SECURITY.md](SECURITY.md) for private vulnerability reports, and [GitHub issues](https://github.com/rvben/teams-vscode/issues) for bugs and feature requests. The project is [MIT licensed](LICENSE).
 

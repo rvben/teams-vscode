@@ -1,3 +1,5 @@
+@import "./avatars.css";
+
 :root {
   font-family: var(--vscode-font-family, sans-serif);
   font-size: var(--vscode-font-size, 13px);
@@ -10,6 +12,7 @@
 }
 body {
   margin: 0;
+  padding: 0;
 }
 [hidden] {
   display: none !important;
@@ -143,14 +146,17 @@ input:focus-visible {
 .filters {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  width: 100%;
 }
 .filter {
   color: inherit;
-  border: 1px solid var(--vscode-panel-border);
+  border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
   padding: 3px 9px;
-  border-radius: 12px;
+  border-radius: 2px 2px 0 0;
   font-size: 0.92rem;
   min-height: 26px;
   white-space: nowrap;
@@ -159,9 +165,11 @@ input:focus-visible {
   background: var(--vscode-list-hoverBackground);
 }
 .filter[aria-pressed="true"] {
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  border-color: var(--vscode-focusBorder);
+  font-weight: 600;
+  border-bottom-color: var(
+    --vscode-textLink-foreground,
+    var(--vscode-focusBorder)
+  );
 }
 .sidebar-notice {
   margin: 0 12px 10px;
@@ -199,13 +207,13 @@ input:focus-visible {
   position: relative;
   gap: 10px;
   width: 100%;
-  padding: 10px 8px;
+  padding: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: inherit;
   text-align: left;
   border-radius: 4px;
-  min-height: 64px;
+  min-height: 58px;
 }
 .chat-row:hover {
   background: var(--vscode-list-hoverBackground);

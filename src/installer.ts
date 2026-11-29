@@ -448,7 +448,14 @@ export async function resolveCliSelection(
         managedVersion: version,
       };
     }
-    await access(configured, constants.X_OK);
+    try {
+      await access(configured, constants.X_OK);
+    } catch (cause) {
+      throw new Error(
+        "The selected Teams CLI is unavailable. Select another executable or download the verified CLI.",
+        { cause },
+      );
+    }
     return { executable: configured, source: "configured" };
   }
   const name = process.platform === "win32" ? "teams.exe" : "teams";

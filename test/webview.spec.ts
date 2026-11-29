@@ -551,3 +551,37 @@ test("Mixed account errors offer a clickable recovery action and block sending",
     page.getByRole("button", { name: "Send", exact: true }),
   ).toBeEnabled();
 });
+
+test("disabled replies explain how to start without advertising a send shortcut", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await render(page, { repliesEnabled: false });
+  await expect(page.locator("#composer-help")).toContainText("Enable replies");
+  await expect(page.locator("textarea")).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Enable replies…" }),
+  ).toBeVisible();
+});
+
+test("keyboard focus stays visible when the theme uses its button color for focus", async ({
+  page,
+}) => {
+  await page.goto("/?theme=light");
+  await render(page);
+  await page.locator("textarea").focus();
+  await page.keyboard.press("Tab");
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeFocused();
+  const focus = await send.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      ring: style.outlineColor,
+      fill: style.backgroundColor,
+      offset: parseFloat(style.outlineOffset),
+      width: parseFloat(style.outlineWidth),
+    };
+  });
+  expect(focus.width).toBeGreaterThan(0);
+  expect(focus.ring !== focus.fill || focus.offset >= 0).toBe(true);
+});

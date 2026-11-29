@@ -1,5 +1,6 @@
 import {
   avatarData,
+  avatarTone,
   chatTime,
   filterChats,
   initials,
@@ -122,7 +123,7 @@ const recovery = button("Refresh", () =>
   post(
     state?.connection === "account"
       ? "selectAccount"
-      : state?.ready
+      : state?.connection === "cli" || state?.ready
         ? "connection"
         : "setup",
   ),
@@ -196,6 +197,10 @@ function renderList() {
             ? "Groups"
             : "Unread";
   }
+  const tabStop =
+    visible.find((chat) => chat.id === oldFocus) ??
+    visible.find((chat) => chat.id === state?.selected) ??
+    visible[0];
   const fragment = document.createDocumentFragment();
   for (const chat of visible) {
     const row = button(
@@ -206,20 +211,13 @@ function renderList() {
     row.dataset.chat = chat.id;
     row.setAttribute("role", "option");
     row.setAttribute("aria-selected", String(state.selected === chat.id));
-    row.tabIndex =
-      chat.id === oldFocus ||
-      (!oldFocus &&
-        chat.id ===
-          (visible.some((c) => c.id === state?.selected)
-            ? state.selected
-            : visible[0]?.id))
-        ? 0
-        : -1;
+    row.tabIndex = chat === tabStop ? 0 : -1;
     row.classList.toggle("unread", chat.unread === true);
     const avatar = el(
       "span",
       `avatar ${chat.kind === "group" || chat.kind === "meeting" ? "group-avatar" : ""}`,
     );
+    avatar.dataset.tone = avatarTone(chat.title);
     avatar.setAttribute("aria-hidden", "true");
     avatar.append(el("span", "initials", initials(chat.title)));
     const photo = avatarData(chat.avatar);
@@ -261,10 +259,11 @@ function renderList() {
   }
   list.replaceChildren(fragment);
   content.scrollTop = scroll;
-  if (oldFocus)
-    Array.from(list.querySelectorAll<HTMLButtonElement>("button"))
-      .find((b) => b.dataset.chat === oldFocus)
-      ?.focus({ preventScroll: true });
+  if (oldFocus) {
+    const nextFocus =
+      list.querySelector<HTMLButtonElement>('button[tabindex="0"]') ?? search;
+    nextFocus.focus({ preventScroll: true });
+  }
   const initialLoading = state.loading && !state.chats.length;
   list.hidden = !visible.length;
   skeleton.hidden = !initialLoading;
@@ -349,9 +348,11 @@ window.addEventListener("message", (event) => {
   recovery.textContent =
     state.connection === "account"
       ? "Choose Teams account"
-      : state.ready
-        ? "Show connection"
-        : "Set up a connection";
+      : state.connection === "cli"
+        ? "Choose a CLI"
+        : state.ready
+          ? "Show connection"
+          : "Set up a connection";
   provenance.textContent = state.cached
     ? "From Teams on this computer"
     : state.profile
