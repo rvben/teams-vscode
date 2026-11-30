@@ -224,6 +224,15 @@ export class Cli implements Api {
         : {}),
     };
   }
+  private separateProfilesOnly = false;
+  needsSeparateProfile(config: Record<string, unknown>) {
+    return (
+      this.separateProfilesOnly &&
+      config.backend === "desktop" &&
+      (process.platform === "win32" ||
+        !["on_demand", "dedicated"].includes(str(config.desktop_client)))
+    );
+  }
   get browserLifetimeSupported() {
     return this.commands.has("desktop supervise");
   }
@@ -441,7 +450,10 @@ export class Cli implements Api {
       child.stdin.end(options.body ?? "");
     });
   }
-  async verify(expectedManagedVersion?: string): Promise<string> {
+  async verify(
+    expectedManagedVersion?: string,
+    requireSeparateProfiles = false,
+  ): Promise<string> {
     const schema = obj(await this.call(["schema"]));
     const version = str(schema.version);
     if (
@@ -476,9 +488,33 @@ export class Cli implements Api {
         throw new Error(
           `Teams CLI is missing ${name}. Select a compatible executable.`,
         );
-    if (expectedManagedVersion !== undefined) {
+    this.separateProfilesOnly =
+      obj(obj(obj(schema.extensions).backends).desktop).shared_sessions ===
+      false;
+    if (requireSeparateProfiles || expectedManagedVersion !== undefined) {
+      const scoped = this.separateProfilesOnly;
+      if (
+        (requireSeparateProfiles || expectedManagedVersion?.includes("-rc.")) &&
+        !scoped
+      )
+        throw new Error(
+          "The preview CLI must use separately signed-in browser profiles.",
+        );
       if (process.platform !== "win32") {
-        if (!this.browserLifetimeSupported)
+        if (scoped) {
+          const port = commands.find(
+            (command) => obj(command).name === "desktop chat-port",
+          );
+          const protocol = obj(obj(obj(port).extensions).protocol);
+          if (
+            protocol.version !== 1 ||
+            protocol.transport !== "tls_loopback" ||
+            protocol.profile !== "on_demand"
+          )
+            throw new Error(
+              "The downloaded CLI lacks the authenticated on-demand chat port.",
+            );
+        } else if (!this.browserLifetimeSupported)
           throw new Error("The downloaded CLI lacks browser cleanup support.");
         for (const name of ["personal", "work"]) {
           const session = commands.find(

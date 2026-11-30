@@ -18,10 +18,32 @@ async function main() {
           const env = { XDG_CONFIG_HOME: join(root, "config") };
           const configPath = join(env.XDG_CONFIG_HOME, "teams", "config.toml");
           assert.equal(await cli.call(["config", "path"], { env }), configPath);
-          const routes = [["native", "work-school"]];
+          await cli.call(["init", "--backend", "graph", "--no-login"], {
+            env,
+            profile: "graph-check",
+          });
+          for (const client of ["native", "browser"]) {
+            await assert.rejects(
+              cli.call(
+                [
+                  "init",
+                  "--backend",
+                  "desktop",
+                  "--desktop-client",
+                  client,
+                  "--no-login",
+                ],
+                { env, profile: "unsupported-check" },
+              ),
+              (error: unknown) =>
+                error instanceof Error &&
+                "kind" in error &&
+                error.kind === "unsupported",
+            );
+          }
+          const routes: string[][] = [];
           if (process.platform !== "win32")
             routes.push(
-              ["browser", "work-school"],
               ["on-demand", "personal"],
               ["on-demand", "work-school"],
               ["dedicated", "personal"],

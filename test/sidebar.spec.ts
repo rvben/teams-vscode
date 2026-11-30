@@ -161,7 +161,10 @@ test("sidebar treats names as text, rejects external avatars, recovers image fai
     await page
       .locator(".chat-row img")
       .evaluate(
-        (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
+        async (img: HTMLImageElement) => {
+          await img.decode();
+          return img.naturalWidth > 0;
+        },
       ),
   ).toBe(true);
   await render(page, {

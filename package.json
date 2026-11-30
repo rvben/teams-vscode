@@ -230,6 +230,11 @@
       },
       {
         "view": "teams.connection",
+        "contents": "Set up a separate sign-in to open this profile’s chats.\n[Set up an account](command:teams.guidedSetup)\n[Choose profile](command:teams.selectProfile)",
+        "when": "teams.connectionState == profileSetup"
+      },
+      {
+        "view": "teams.connection",
         "contents": "Your dedicated Teams browser is open.\n[Refresh conversations](command:teams.refresh)\n[Sign in to browser chats](command:teams.signInBrowser)\n[Disconnect browser chats](command:teams.disconnect)",
         "when": "teams.connectionState == personalConnected"
       },
@@ -245,12 +250,12 @@
       },
       {
         "view": "teams.connection",
-        "contents": "Choose a personal or work/school account and a supported connection.\n[Guided account setup](command:teams.guidedSetup)\n[Connect Teams Desktop](command:teams.connect)",
+        "contents": "Set up a personal, work or school account to see your chats.\n[Set up an account](command:teams.guidedSetup)",
         "when": "teams.connectionState == setup"
       },
       {
         "view": "teams.connection",
-        "contents": "Use your signed-in desktop app, or sign in with Microsoft Graph.\n[Connect Teams Desktop](command:teams.connect)\n[Sign in to Microsoft Graph](command:teams.signIn)\n[Choose profile](command:teams.selectProfile)\n[Guided account setup](command:teams.guidedSetup)",
+        "contents": "This profile uses Microsoft Graph.\n[Sign in to Microsoft Graph](command:teams.signIn)\n[Choose profile](command:teams.selectProfile)\n[Set up another account](command:teams.guidedSetup)",
         "when": "teams.connectionState == graph"
       },
       {
@@ -280,7 +285,7 @@
       },
       {
         "view": "teams.chats",
-        "contents": "Your conversations will appear here after you connect.\n[Connect Teams Desktop](command:teams.connect)",
+        "contents": "Choose a profile to open its conversations.\n[Choose profile](command:teams.selectProfile)\n[Set up an account](command:teams.guidedSetup)",
         "when": "!teams.ready && teams.connectionState != cli && teams.connectionState != checking"
       },
       {

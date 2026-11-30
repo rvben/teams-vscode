@@ -306,13 +306,21 @@ function renderList() {
     emptyAction.hidden = false;
     emptyAction.textContent = "Load chats";
     emptyAction.onclick = () => post("refresh");
-  } else if (state.connection === "lightweight") {
+  } else if (
+    state.connection === "lightweight" ||
+    state.connection === "profileSetup"
+  ) {
     empty.hidden = false;
     emptyTitle.textContent = "Open chats in VS Code";
     emptyText.textContent =
-      "This profile uses the lightweight CLI. Add a dedicated browser profile to read and reply here.";
+      state.connection === "profileSetup"
+        ? "This profile uses an older connection. Set up a separate sign-in to open its chats."
+        : "This profile uses the lightweight CLI. Add a dedicated browser profile to read and reply here.";
     emptyAction.hidden = false;
-    emptyAction.textContent = "Set up a dedicated browser";
+    emptyAction.textContent =
+      state.connection === "profileSetup"
+        ? "Set up an account"
+        : "Set up a dedicated browser";
     emptyAction.onclick = () => post("setup");
   } else if (state.connection === "personalClosed") {
     empty.hidden = false;
@@ -387,7 +395,9 @@ window.addEventListener("message", (event) => {
         : state.ready
           ? "Show connection"
           : "Set up a connection";
-  const lightweight = state.connection === "lightweight";
+  const lightweight = ["lightweight", "profileSetup"].includes(
+    state.connection,
+  );
   controlRow.hidden = lightweight;
   options.hidden = lightweight;
   footer.hidden = lightweight;

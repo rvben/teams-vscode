@@ -167,9 +167,12 @@ export async function run() {
       (v: { view: string; contents: string; when: string }) =>
         v.view === "teams.connection" &&
         v.when.includes("graph") &&
-        v.contents.includes("[Connect Teams Desktop](command:teams.connect)"),
+        v.contents.includes(
+          "[Sign in to Microsoft Graph](command:teams.signIn)",
+        ) &&
+        !v.contents.includes("(command:teams.connect)"),
     ),
-    "Graph profiles have a direct desktop connection button",
+    "Graph profiles offer Graph sign-in",
   );
   assert(
     contribution.viewsWelcome.some(

@@ -22,17 +22,17 @@ import { get } from "node:https";
 import { gunzipSync } from "node:zlib";
 import { extract } from "tar-stream";
 
-export const CLI_VERSION = "0.2.6";
+export const CLI_VERSION = "0.2.7-rc.1";
 // Pin the tested release bytes independently of mutable release metadata.
 export const CLI_CHECKSUMS: Readonly<Record<string, string>> = {
-  "teams-cli-v0.2.6-aarch64-apple-darwin.tar.gz":
-    "7d5d0d6ae1a46cd2f8168a8ed35c6768cb3a31ec3f8ec25c56d47fbdab2b3e00",
-  "teams-cli-v0.2.6-x86_64-apple-darwin.tar.gz":
-    "2ea305293fb7c92c1ed8d78a2ffbd36eb8cb7931574d73a30e087009d68b00d0",
-  "teams-cli-v0.2.6-x86_64-pc-windows-msvc.tar.gz":
-    "ccbf59ee14ee2677639df04b910c0985f3e5af472be79b4f760bb841c1f2ecbb",
-  "teams-cli-v0.2.6-x86_64-unknown-linux-gnu.tar.gz":
-    "de8d998d633bfcf27e2bc4fd2a63b8a47be6e4b5f8883d22c290a0c40e096500",
+  "teams-cli-v0.2.7-rc.1-aarch64-apple-darwin.tar.gz":
+    "6202f079d755ae8e1bf11104dfed155ecc910021e18ec5d3546d826325b5cbbe",
+  "teams-cli-v0.2.7-rc.1-x86_64-apple-darwin.tar.gz":
+    "2573ea5c8125946338763065aeb9547b565e7e697ded4b9723738b4fa87f336c",
+  "teams-cli-v0.2.7-rc.1-x86_64-pc-windows-msvc.tar.gz":
+    "0db61da984070444b044f60900934910a11307913a285c3a39b7ec47bfb0ebc9",
+  "teams-cli-v0.2.7-rc.1-x86_64-unknown-linux-gnu.tar.gz":
+    "fef6817a659e8565734ceb48f6f52220d683f20525536d0a7ac31ea255e7d8e0",
 };
 const base = `https://github.com/rvben/teams-cli/releases/download/v${CLI_VERSION}/`;
 const hosts = new Set([
@@ -430,6 +430,7 @@ export async function resolveCliSelection(
   configured: string,
   root: string,
   saved?: { configured: string; executable: string },
+  discoverPath = true,
 ): Promise<CliSelection> {
   const originalVersion =
     configured && isAbsolute(configured) && managedVersion(configured, root);
@@ -469,7 +470,7 @@ export async function resolveCliSelection(
     return { executable: configured, source: "configured" };
   }
   const name = process.platform === "win32" ? "teams.exe" : "teams";
-  for (const dir of (process.env.PATH ?? "")
+  for (const dir of (discoverPath ? (process.env.PATH ?? "") : "")
     .split(delimiter)
     .filter(isAbsolute)) {
     const executable = join(dir, name);
@@ -491,9 +492,12 @@ export async function resolveCliSelection(
       source: "managed",
       managedVersion: CLI_VERSION,
     };
-  } catch {
-    if (saved?.configured === "" && savedVersion && saved.executable !== cached)
-      return resolveCliSelection(saved.executable, root);
+  } catch (error) {
+    if (saved?.configured === "" && savedVersion) {
+      if (saved.executable !== cached)
+        return resolveCliSelection(saved.executable, root);
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
     throw new Error(
       "Teams CLI was not found. Select an executable or download the verified CLI.",
     );

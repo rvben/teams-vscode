@@ -139,11 +139,29 @@ test("managed release verification requires the pinned version and session proto
   const dir = await mkdtemp(join(tmpdir(), "teams-managed-schema-"));
   const path = join(dir, "schema.cjs");
   const cli = new Cli(process.execPath, () => {}, [path]);
-  async function fixture(value?: object, version = "0.2.7") {
+  async function fixture(
+    value?: object,
+    version = "0.2.7",
+    scoped = version.includes("-"),
+    transport = "tls_loopback",
+  ) {
     const schema = {
       version,
+      extensions: { backends: { desktop: { shared_sessions: !scoped } } },
       commands: [
-        ...commands,
+        ...commands.filter(
+          ({ name }) => !(scoped && name === "desktop supervise"),
+        ),
+        ...(scoped
+          ? [
+              {
+                name: "desktop chat-port",
+                extensions: {
+                  protocol: { version: 1, transport, profile: "on_demand" },
+                },
+              },
+            ]
+          : []),
         ...(value
           ? ["personal", "work"].map((account) => ({
               name: `desktop ${account}-session`,
@@ -160,6 +178,7 @@ test("managed release verification requires the pinned version and session proto
   try {
     await fixture();
     assert.equal(await cli.verify(), "0.2.7");
+    await assert.rejects(cli.verify(undefined, true), /separately signed-in/);
     await assert.rejects(cli.verify("0.2.8"), /pinned release/);
     if (process.platform !== "win32") {
       for (const invalid of [
@@ -175,9 +194,23 @@ test("managed release verification requires the pinned version and session proto
     }
     await fixture(protocol);
     assert.equal(await cli.verify("0.2.7"), "0.2.7");
+    await fixture(protocol, "0.2.7-rc.1", false);
+    await assert.rejects(cli.verify("0.2.7-rc.1"), /separately signed-in/);
+    if (process.platform !== "win32") {
+      await fixture(protocol, "0.2.7-rc.1", true, "http");
+      await assert.rejects(cli.verify("0.2.7-rc.1"), /authenticated on-demand/);
+    }
     await fixture(protocol, "0.2.7-rc.1");
     await assert.rejects(cli.verify(), /stable/);
     assert.equal(await cli.verify("0.2.7-rc.1"), "0.2.7-rc.1");
+    assert.equal(
+      cli.needsSeparateProfile({
+        backend: "desktop",
+        desktop_client: "native",
+      }),
+      true,
+    );
+    assert.equal(cli.needsSeparateProfile({ backend: "graph" }), false);
     await assert.rejects(cli.verify("0.2.7-rc.2"), /pinned release/);
     if (process.platform !== "win32") {
       await fixture({ ...protocol, on_demand: false }, "0.2.7-rc.1");

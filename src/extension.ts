@@ -81,6 +81,9 @@ export async function deactivate(): Promise<void> {
   await shutdown?.();
 }
 export async function activate(context: vscode.ExtensionContext) {
+  const storePreview =
+    context.extensionMode === vscode.ExtensionMode.Production &&
+    context.extension.packageJSON.preview === true;
   const output = vscode.window.createOutputChannel("Teams Companion");
   context.subscriptions.push(output);
   const status = vscode.window.createStatusBarItem(
@@ -334,6 +337,7 @@ export async function activate(context: vscode.ExtensionContext) {
         configured,
         context.globalStorageUri.fsPath,
         saved,
+        !storePreview,
       );
       const savedVersion =
         saved &&
@@ -352,6 +356,31 @@ export async function activate(context: vscode.ExtensionContext) {
           );
         } catch {}
       }
+      let upgradedAtStartup = false;
+      if (
+        storePreview &&
+        selected.source === "managed" &&
+        selected.managedVersion &&
+        needsManagedUpgrade(selected.managedVersion, CLI_VERSION) &&
+        settings().get("autoUpdateCli", true)
+      ) {
+        const executable = await installCli(context.globalStorageUri.fsPath, {
+          verify: async (path) => {
+            const staged = new Cli(path);
+            try {
+              await staged.verify(CLI_VERSION, true);
+            } finally {
+              await staged.close();
+            }
+          },
+        });
+        selected = {
+          source: "managed",
+          executable,
+          managedVersion: CLI_VERSION,
+        };
+        upgradedAtStartup = true;
+      }
       const prefix =
         context.extensionMode === vscode.ExtensionMode.Test &&
         process.env.TEAMS_COMPANION_TEST_FIXTURE
@@ -364,6 +393,7 @@ export async function activate(context: vscode.ExtensionContext) {
           selected.source === "managed"
             ? managedProtocolVersion(selected.managedVersion)
             : undefined,
+          storePreview,
         );
         if (
           disposed ||
@@ -371,6 +401,18 @@ export async function activate(context: vscode.ExtensionContext) {
           settings().get<string>("cliPath", "") !== configured
         )
           throw new CliError("cancelled");
+        if (upgradedAtStartup) {
+          await context.globalState.update("cliUpdates.selection", {
+            configured,
+            executable: selected.executable,
+          });
+          if (
+            disposed ||
+            change !== cliChange ||
+            settings().get<string>("cliPath", "") !== configured
+          )
+            throw new CliError("cancelled");
+        }
         version = verifiedVersion;
       } catch (error) {
         await candidate.close();
@@ -732,6 +774,10 @@ export async function activate(context: vscode.ExtensionContext) {
         browserConnection,
       );
       summary();
+      if (api.needsSeparateProfile(config)) {
+        showConnection("profileSetup");
+        return config;
+      }
       if (isOnDemand(config)) {
         showConnection("onDemand");
         return config;
@@ -886,7 +932,10 @@ export async function activate(context: vscode.ExtensionContext) {
           run !== generation)
       )
         return;
-      if (config && isLightweightProfile(config)) {
+      if (
+        config &&
+        (api.needsSeparateProfile(config) || isLightweightProfile(config))
+      ) {
         chats = [];
         cursor = "";
         selectedChat = "";
@@ -2442,6 +2491,7 @@ export async function activate(context: vscode.ExtensionContext) {
           managedProtocolVersion(
             managedVersion(configured, context.globalStorageUri.fsPath),
           ),
+          storePreview,
         );
         if (
           nextVersion !==

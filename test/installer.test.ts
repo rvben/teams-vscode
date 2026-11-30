@@ -334,22 +334,34 @@ test("a remembered managed RC reopens when the next pinned download is absent", 
     else process.env.PATH = originalPath;
   });
   process.env.PATH = root;
-  const executable = managedPath(root, "0.2.7-rc.1");
-  await mkdir(dirname(executable), { recursive: true });
-  await writeFile(executable, "fixture", { mode: 0o700 });
-  await writeFile(
-    executable + ".sha256",
-    createHash("sha256").update("fixture").digest("hex"),
+  const external = join(
+    root,
+    process.platform === "win32" ? "teams.exe" : "teams",
   );
-  const saved = { configured: "", executable };
-  assert.deepEqual(await resolveCliSelection("", root, saved), {
-    source: "managed",
-    executable,
-    managedVersion: "0.2.7-rc.1",
-  });
-  await writeFile(executable, "changed");
+  await writeFile(external, "standalone CLI", { mode: 0o700 });
+  assert.equal((await resolveCliSelection("", root)).executable, external);
   await assert.rejects(
-    resolveCliSelection("", root, saved),
-    /checksum changed/,
+    resolveCliSelection("", root, undefined, false),
+    /not found/,
   );
+  for (const version of ["0.1.11-rc.1", CLI_VERSION]) {
+    const executable = managedPath(root, version);
+    await mkdir(dirname(executable), { recursive: true });
+    await writeFile(executable, "fixture", { mode: 0o700 });
+    await writeFile(
+      executable + ".sha256",
+      createHash("sha256").update("fixture").digest("hex"),
+    );
+    const saved = { configured: "", executable };
+    assert.deepEqual(await resolveCliSelection("", root, saved, false), {
+      source: "managed",
+      executable,
+      managedVersion: version,
+    });
+    await writeFile(executable, "changed");
+    await assert.rejects(
+      resolveCliSelection("", root, saved, false),
+      /checksum changed/,
+    );
+  }
 });
