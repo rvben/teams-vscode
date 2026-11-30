@@ -1,3 +1,4 @@
+import { compareCliVersions } from "./cli-version";
 import {
   BrowserLifetime,
   BROWSER_CLIENT_ENV,
@@ -163,7 +164,10 @@ export class Cli implements Api {
             this.personalIdentity(profile, current) !== identity
           )
             throw new CliError("profile_changed");
-          if (this.personalSessions.get(profile)?.session.connected || options.signal?.aborted)
+          if (
+            this.personalSessions.get(profile)?.session.connected ||
+            options.signal?.aborted
+          )
             throw new CliError("desktop_busy");
           await this.startPersonal(profile, current, false, options.signal);
           session = this.personal(profile, current);
@@ -439,16 +443,23 @@ export class Cli implements Api {
   }
   async verify(expectedManagedVersion?: string): Promise<string> {
     const schema = obj(await this.call(["schema"]));
-    const version = str(schema.version),
-      parts = version.match(/^(\d+)\.(\d+)\.(\d+)(.*)$/);
+    const version = str(schema.version);
     if (
-      !parts ||
-      (Number(parts[1]) === 0 &&
-        (Number(parts[2]) < 1 ||
-          (Number(parts[2]) === 1 && Number(parts[3]) < 11))) ||
-      parts[4]
+      expectedManagedVersion !== undefined &&
+      version !== expectedManagedVersion
     )
-      throw new Error("Teams CLI 0.1.11 or newer stable is required.");
+      throw new Error(
+        "The downloaded CLI version differs from the pinned release.",
+      );
+    const minimum = compareCliVersions(version, "0.1.11");
+    if (
+      minimum === undefined ||
+      minimum < 0 ||
+      (version.includes("-") && expectedManagedVersion === undefined)
+    )
+      throw new Error(
+        "Select a stable Teams CLI 0.1.11 or newer, or download the verified CLI.",
+      );
     const commands: unknown[] = Array.isArray(schema.commands)
       ? schema.commands
       : [];
@@ -466,10 +477,6 @@ export class Cli implements Api {
           `Teams CLI is missing ${name}. Select a compatible executable.`,
         );
     if (expectedManagedVersion !== undefined) {
-      if (version !== expectedManagedVersion)
-        throw new Error(
-          "The downloaded CLI version differs from the pinned release.",
-        );
       if (process.platform !== "win32") {
         if (!this.browserLifetimeSupported)
           throw new Error("The downloaded CLI lacks browser cleanup support.");

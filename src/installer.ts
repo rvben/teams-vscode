@@ -1,3 +1,4 @@
+import { cliVersionParts } from "./cli-version";
 import { needsManagedUpgrade } from "./cli-updates";
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
@@ -207,11 +208,20 @@ export function managedVersion(
   const parts = relative(resolve(root, "cli"), resolve(executable)).split(sep);
   const name = process.platform === "win32" ? "teams.exe" : "teams";
   return parts.length === 2 &&
-    /^\d+\.\d+\.\d+$/.test(parts[0]!) &&
+    cliVersionParts(parts[0]!) !== undefined &&
     parts[1] === name
     ? parts[0]
     : undefined;
 }
+// Reopen a verified release candidate by its installed version when a new pin ships.
+// Older stable clients keep the extension's normal capability-based compatibility.
+export function managedProtocolVersion(version: string | undefined) {
+  return version === CLI_VERSION ||
+    (version?.includes("-rc.") && cliVersionParts(version))
+    ? version
+    : undefined;
+}
+
 export function managedPath(root: string, version = CLI_VERSION): string {
   return join(
     root,
@@ -482,6 +492,8 @@ export async function resolveCliSelection(
       managedVersion: CLI_VERSION,
     };
   } catch {
+    if (saved?.configured === "" && savedVersion && saved.executable !== cached)
+      return resolveCliSelection(saved.executable, root);
     throw new Error(
       "Teams CLI was not found. Select an executable or download the verified CLI.",
     );

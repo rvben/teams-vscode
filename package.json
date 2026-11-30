@@ -5,6 +5,7 @@
   "version": "0.1.6",
   "publisher": "rvben",
   "private": true,
+  "preview": true,
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -48,9 +49,10 @@
     "test": "node --import tsx --test test/*.test.ts",
     "test:ui": "playwright test",
     "test:host": "node scripts/test-host.mjs",
-    "vscode:prepublish": "npm run check && npm run build && node scripts/licenses.mjs",
+    "verify:managed-cli": "node --import tsx scripts/verify-managed-cli.ts",
+    "vscode:prepublish": "npm run verify:managed-cli && npm run check && npm run build && node scripts/licenses.mjs",
     "format": "prettier --write src test scripts media/*.css *.json *.ts *.md .vscode/*.json .github/workflows/*.yml",
-    "package": "vsce package --no-dependencies --githubBranch main && node scripts/verify-package.mjs"
+    "package": "vsce package --pre-release --no-dependencies --githubBranch main && node scripts/verify-package.mjs"
   },
   "contributes": {
     "commands": [
@@ -449,7 +451,7 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "description": "Check GitHub for stable VSIX downloads at most once a day. Useful for manual installations. Marketplace updates follow your VS Code extension update settings."
+          "description": "Check GitHub for VSIX downloads on this release channel at most once a day. Useful for manual installations. Marketplace updates follow your VS Code extension update settings."
         },
         "teamsCompanion.keepBrowserRunning": {
           "type": "boolean",

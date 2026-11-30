@@ -139,9 +139,9 @@ test("managed release verification requires the pinned version and session proto
   const dir = await mkdtemp(join(tmpdir(), "teams-managed-schema-"));
   const path = join(dir, "schema.cjs");
   const cli = new Cli(process.execPath, () => {}, [path]);
-  async function fixture(value?: object) {
+  async function fixture(value?: object, version = "0.2.7") {
     const schema = {
-      version: "0.2.7",
+      version,
       commands: [
         ...commands,
         ...(value
@@ -175,6 +175,14 @@ test("managed release verification requires the pinned version and session proto
     }
     await fixture(protocol);
     assert.equal(await cli.verify("0.2.7"), "0.2.7");
+    await fixture(protocol, "0.2.7-rc.1");
+    await assert.rejects(cli.verify(), /stable/);
+    assert.equal(await cli.verify("0.2.7-rc.1"), "0.2.7-rc.1");
+    await assert.rejects(cli.verify("0.2.7-rc.2"), /pinned release/);
+    if (process.platform !== "win32") {
+      await fixture({ ...protocol, on_demand: false }, "0.2.7-rc.1");
+      await assert.rejects(cli.verify("0.2.7-rc.1"), /personal chat protocol/);
+    }
   } finally {
     await cli.close();
     await rm(dir, { recursive: true, force: true });

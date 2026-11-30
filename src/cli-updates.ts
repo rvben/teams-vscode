@@ -1,3 +1,5 @@
+import { compareCliVersions } from "./cli-version";
+
 /** Download separately; activate only when the host can safely hand off work. */
 export type CliUpdateState = "idle" | "downloading" | "pending" | "failed";
 export interface UpgradeHost<T> {
@@ -86,15 +88,5 @@ export class CliUpgrade<T> {
 }
 
 export function needsManagedUpgrade(installed: string, recommended: string) {
-  const parse = (version: string) =>
-    /^\d+\.\d+\.\d+$/.test(version)
-      ? version.split(".").map(Number)
-      : undefined;
-  const a = parse(installed),
-    b = parse(recommended);
-  if (!a || !b) return false;
-  for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return a[i]! < b[i]!;
-  }
-  return false;
+  return compareCliVersions(installed, recommended) === -1;
 }

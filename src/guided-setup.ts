@@ -1,3 +1,4 @@
+import { compareCliVersions } from "./cli-version";
 import type { Profile } from "./models";
 
 export type SetupAction = "setup" | "browserSignIn";
@@ -67,9 +68,8 @@ export function completedProfile(
 }
 
 export function supportsGuidedSetup(version: string, schema: unknown): boolean {
-  if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
-  const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
-  if (!(major > 0 || minor > 2 || (minor === 2 && patch >= 2))) return false;
+  const minimum = compareCliVersions(version, "0.2.2");
+  if (minimum === undefined || minimum < 0) return false;
   const commands = (schema as { commands?: unknown } | null)?.commands;
   if (!Array.isArray(commands)) return false;
   const init = commands.find((c) => c?.name === "init");

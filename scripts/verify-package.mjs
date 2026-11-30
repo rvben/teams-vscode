@@ -34,22 +34,22 @@ if (
   packagedManifest.name !== manifest.name ||
   packagedManifest.publisher !== manifest.publisher ||
   packagedManifest.version !== manifest.version ||
-  packagedManifest.preview === true ||
+  packagedManifest.preview !== true ||
   packagedManifest.icon !== "media/icon.png"
 )
-  throw new Error("Stable extension manifest mismatch.");
+  throw new Error("Preview extension manifest mismatch.");
 const vsixManifest = await zip.files["extension.vsixmanifest"].async("string");
 const galleryFlags =
   vsixManifest
     .match(/<GalleryFlags>([^<]*)<\/GalleryFlags>/)?.[1]
     .split(/\s+/) ?? [];
 if (
-  vsixManifest.includes(
+  !vsixManifest.includes(
     'Id="Microsoft.VisualStudio.Code.PreRelease" Value="true"',
   ) ||
-  galleryFlags.includes("Preview")
+  !galleryFlags.includes("Preview")
 )
-  throw new Error("Stable VSIX carries preview or pre-release metadata.");
+  throw new Error("The VSIX must carry both Marketplace preview flags.");
 for (const name of [
   "extension.js",
   "conversation.js",
@@ -78,7 +78,7 @@ console.log(
     files: files.length,
     bytes: bytes.length,
     sha256,
-    preRelease: false,
+    preRelease: true,
     verified: true,
   }),
 );

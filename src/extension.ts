@@ -22,6 +22,7 @@ import {
 import {
   resolveCliSelection,
   managedVersion,
+  managedProtocolVersion,
   verifyManaged,
   installCli,
   InstallBusy,
@@ -360,9 +361,8 @@ export async function activate(context: vscode.ExtensionContext) {
       usedClis.add(candidate);
       try {
         const verifiedVersion = await candidate.verify(
-          selected.source === "managed" &&
-            selected.managedVersion === CLI_VERSION
-            ? CLI_VERSION
+          selected.source === "managed"
+            ? managedProtocolVersion(selected.managedVersion)
             : undefined,
         );
         if (
@@ -2439,10 +2439,9 @@ export async function activate(context: vscode.ExtensionContext) {
       try {
         await verifyManaged(configured, context.globalStorageUri.fsPath);
         const nextVersion = await candidate.verify(
-          managedVersion(configured, context.globalStorageUri.fsPath) ===
-            CLI_VERSION
-            ? CLI_VERSION
-            : undefined,
+          managedProtocolVersion(
+            managedVersion(configured, context.globalStorageUri.fsPath),
+          ),
         );
         if (
           nextVersion !==

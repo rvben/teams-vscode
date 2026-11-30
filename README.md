@@ -12,8 +12,8 @@ Teams Companion is an independent desktop extension powered by [Teams CLI](https
 
 ## Get started
 
-1. In desktop VS Code, install **Teams Companion** by **rvben**. For a downloaded VSIX, choose **Extensions > Install from VSIX**. GitHub releases include a SHA-256 checksum for the download.
-2. Open **Teams** in the activity bar. If the CLI is missing, click **Choose a CLI**. Select an existing executable or choose **Download verified CLI** to download version 0.2.6 from the CLI's official GitHub release. The extension checks the archive against the release checksum pinned in the extension before extracting it into extension storage.
+1. In desktop VS Code, choose **Install Pre-Release Version** for **Teams Companion** by **rvben**. For a downloaded VSIX, choose **Extensions > Install from VSIX**. GitHub releases include a SHA-256 checksum for the download.
+2. Open **Teams** in the activity bar. If the CLI is missing, click **Choose a CLI**. Select an existing executable or choose **Download verified CLI** to install the version pinned by the extension from the CLI's official GitHub release. The extension checks the archive against the release checksum pinned in the extension before extracting it into extension storage.
 3. In **Chats → …**, choose **Guided Account Setup**. A dedicated VS Code terminal runs the CLI’s setup wizard, checks which connections work on this computer, and walks through account choice and sign-in. On success, the extension selects the resulting profile and refreshes Chats. You can also use **Connect Teams Desktop** in **Connection** for the signed-in desktop app, or **Advanced Profile Setup** for Graph and manual profiles.
 4. Open a conversation from the sidebar or use **Teams: Find Conversation**.
 
@@ -86,14 +86,14 @@ Copies downloaded by the extension, including older downloads already selected i
 | `teamsCompanion.repliesEnabled`      | `false` | Permit replies when the CLI profile allows them.                                                                                  |
 | `teamsCompanion.pollIntervalSeconds` | `30`    | Refresh interval from 10 to 300 seconds for the visible sidebar and the active conversation in the focused window. Conversation failures increase the time between checks. |
 | `teamsCompanion.sidebarLayout`       | `teams` | Choose Teams, Compact, or Comfortable sidebar rows.                                                                               |
-| `teamsCompanion.checkForUpdates`     | `false` | Opt in to a daily check for stable GitHub downloads.                                                                              |
+| `teamsCompanion.checkForUpdates`     | `false` | Opt in to a daily check for GitHub downloads on this release channel.                                                                              |
 | `teamsCompanion.sendOnEnter`         | `false` | Send with Enter; Shift+Enter inserts a line.                                                                                      |
 
 Run **Teams: Show Connection Diagnostics** for an output channel containing allowlisted host/backend/error metadata. It excludes message bodies, raw CLI output, account identities, tokens, profile names, and chat IDs. For account or cache issues, open Teams itself and refresh there. The extension shows history under the account selected by the CLI; it cannot independently verify a desktop account's identity. Avoid switching Teams accounts during an active send.
 
 No telemetry is collected. Normal reads and sends go through the chosen CLI backend. Downloads and extension update checks contact GitHub using a generic User-Agent, without Teams account data.
 
-Marketplace installations use VS Code's extension update settings. For manual VSIX installations, **Teams: Check for GitHub Release** looks for a newer stable download. Enable `teamsCompanion.checkForUpdates` to receive these notifications automatically at most once a day.
+Marketplace installations use VS Code's extension update settings. For manual VSIX installations, **Teams: Check for GitHub Release** looks for a newer download on the installed extension’s release channel. Enable `teamsCompanion.checkForUpdates` to receive these notifications automatically at most once a day.
 
 **Open Teams** opens the appropriate Teams website in your browser. No conversation body or identifier is placed in that URL.
 

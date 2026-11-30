@@ -91,7 +91,7 @@ test("successful setup follows a changed CLI account; canceling preserves the ed
   assert.equal(completedProfile([], [personal], undefined), personal.name);
   assert.equal(completedProfile([work], [personal], work.name), personal.name);
 });
-test("browser setup requires the stable CLI version and the actual guided setup contract", () => {
+test("browser setup requires a compatible version and the actual guided setup contract", () => {
   const schema = {
     commands: [
       {
@@ -101,9 +101,15 @@ test("browser setup requires the stable CLI version and the actual guided setup 
       { name: "desktop login" },
     ],
   };
-  for (const version of ["0.2.2", "0.3.0", "1.0.0"])
+  for (const version of ["0.2.2", "0.2.7-rc.1", "0.3.0", "1.0.0"])
     assert(supportsGuidedSetup(version, schema));
-  for (const version of ["0.1.11", "0.2.1", "0.2.2-alpha.1", "invalid"])
+  for (const version of [
+    "0.1.11",
+    "0.2.1",
+    "0.2.2-rc.1",
+    "0.2.2-alpha.1",
+    "invalid",
+  ])
     assert(!supportsGuidedSetup(version, schema));
   for (const value of [
     null,

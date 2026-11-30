@@ -27,6 +27,15 @@ test("managed upgrades compare stable versions numerically and never downgrade",
     assert(!needsManagedUpgrade(installed, "0.2.3"));
 });
 
+test("managed updates put release candidates before the matching stable version", () => {
+  assert(needsManagedUpgrade("0.2.6", "0.2.7-rc.1"));
+  assert(needsManagedUpgrade("0.2.7-rc.1", "0.2.7-rc.10"));
+  assert(needsManagedUpgrade("0.2.7-rc.10", "0.2.7"));
+  assert(!needsManagedUpgrade("0.2.7", "0.2.7-rc.10"));
+  assert(!needsManagedUpgrade("0.2.7-rc.10", "0.2.7-rc.1"));
+  assert(!needsManagedUpgrade("0.2.7-rc.1", "0.2.7-rc.1"));
+});
+
 test("downloads coalesce, stay pending while busy, then switch exactly once", async () => {
   const ready = deferred<string>();
   let idle = false,

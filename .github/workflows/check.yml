@@ -28,7 +28,6 @@ jobs:
       - run: make deps
       - run: make check
       - run: make test
-      - run: make verify-managed-cli
       - run: make package
       - if: runner.os == 'Linux'
         run: make browser-deps

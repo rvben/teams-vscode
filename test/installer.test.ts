@@ -7,6 +7,7 @@ import {
   archiveName,
   CLI_CHECKSUMS,
   CLI_VERSION,
+  managedProtocolVersion,
   verifyChecksum,
   extractExecutable,
   download,
@@ -118,6 +119,22 @@ test("legacy managed selections are recognized and verified without taking over 
       next + ".sha256",
       createHash("sha256").update(bytes).digest("hex"),
     );
+    assert.equal(
+      managedVersion(managedPath(root, "0.2.7-rc.1"), root),
+      "0.2.7-rc.1",
+    );
+    assert.equal(
+      managedVersion(managedPath(root, "0.2.7-rc.x"), root),
+      undefined,
+    );
+    assert.equal(
+      managedProtocolVersion(
+        managedVersion(managedPath(root, "0.2.7-rc.1"), root),
+      ),
+      "0.2.7-rc.1",
+    );
+    assert.equal(managedProtocolVersion("0.2.2"), undefined);
+    assert.equal(managedProtocolVersion(undefined), undefined);
     const saved = { configured: path, executable: next };
     assert.equal(
       (await resolveCliSelection(path, root, saved)).executable,
@@ -301,4 +318,38 @@ test("verified installs are staged, validated before selection, and immutable ac
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("a remembered managed RC reopens when the next pinned download is absent", async (t) => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { dirname, join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { managedPath, resolveCliSelection } =
+    await import("../src/installer.js");
+  const root = await mkdtemp(join(tmpdir(), "teams-saved-preview-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const originalPath = process.env.PATH;
+  t.after(() => {
+    if (originalPath === undefined) delete process.env.PATH;
+    else process.env.PATH = originalPath;
+  });
+  process.env.PATH = root;
+  const executable = managedPath(root, "0.2.7-rc.1");
+  await mkdir(dirname(executable), { recursive: true });
+  await writeFile(executable, "fixture", { mode: 0o700 });
+  await writeFile(
+    executable + ".sha256",
+    createHash("sha256").update("fixture").digest("hex"),
+  );
+  const saved = { configured: "", executable };
+  assert.deepEqual(await resolveCliSelection("", root, saved), {
+    source: "managed",
+    executable,
+    managedVersion: "0.2.7-rc.1",
+  });
+  await writeFile(executable, "changed");
+  await assert.rejects(
+    resolveCliSelection("", root, saved),
+    /checksum changed/,
+  );
 });

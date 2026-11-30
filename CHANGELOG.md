@@ -13,8 +13,8 @@
 
 - Read chats in a wider sidebar with color-coded initials and a compact reply composer. The CLI details section starts collapsed.
 - Keep more of the conversation visible when replies are off. An existing draft stays visible until you can send it.
-- The verified CLI download now installs version 0.2.6, which includes TLS certificate verification fixes.
-- Install a stable VSIX with a Marketplace icon. VS Code manages Marketplace updates. For manual installations, enable `teamsCompanion.checkForUpdates` to receive GitHub release notifications.
+- Packaging checks the verified CLI download in an empty installation and rejects a CLI that lacks the required chat protocol.
+- Install a preview VSIX with a Marketplace icon. VS Code manages Marketplace updates. For manual installations, enable `teamsCompanion.checkForUpdates` to receive GitHub release notifications.
 
 ### Fixed
 
