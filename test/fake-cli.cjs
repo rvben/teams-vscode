@@ -2,6 +2,13 @@
 const fs = require("node:fs");
 const historyReads = process.env.TEAMS_COMPANION_TEST_HISTORY_READS;
 const a = process.argv.slice(2);
+if (
+  process.env.TEAMS_COMPANION_TEST_PERSONAL_BROWSER === "1" &&
+  a.includes("chats") &&
+  a.includes("list") &&
+  historyReads
+)
+  fs.appendFileSync(historyReads, "personal-chat-list\n");
 const has = (x, y) => a.includes(x) && a.includes(y);
 const out = (value) => console.log(JSON.stringify(value));
 if (a.includes("schema"))
@@ -85,6 +92,11 @@ else if (has("config", "show"))
     read_only: true,
     config_path: "/synthetic/teams/config.toml",
     desktop_account: "personal",
+    ...(process.env.TEAMS_COMPANION_TEST_PERSONAL_BROWSER === "1"
+      ? { desktop_client: "dedicated", desktop_port: 9223 }
+      : process.env.TEAMS_COMPANION_TEST_PERSONAL_BROWSER === "legacy"
+      ? { desktop_client: "browser_core", desktop_port: 9223 }
+      : {}),
   });
 else if (
   has("chats", "list") &&

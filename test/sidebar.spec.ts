@@ -302,3 +302,64 @@ test("first run with no CLI opens the native CLI selection actions", async ({
     "connection",
   );
 });
+
+for (const [accountLabel, account] of [
+  ["Personal account", "personal"],
+  ["Work or school", "work or school"],
+]) {
+  test(`closed ${account} chats explain read receipts and offer an explicit connection`, async ({
+    page,
+  }) => {
+    await page.goto("/sidebar");
+    await render(page, {
+      accountLabel,
+      connection: "personalClosed",
+      chats: [],
+      hasMore: false,
+      cached: false,
+    });
+    await expect(
+      page.getByRole("button", { name: `Connect to ${account} chats` }),
+    ).toBeVisible();
+    await expect(page.getByText(/mark it read when you connect/)).toBeVisible();
+  });
+}
+
+test("a lightweight CLI profile opens setup without connecting to Teams", async ({
+  page,
+}) => {
+  await page.goto("/sidebar");
+  await render(page, { connection: "lightweight", chats: [], hasMore: false });
+  await expect(
+    page.getByRole("heading", { name: "Open chats in VS Code" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Set up a dedicated browser" })
+    .click();
+  const sent = await page.evaluate(() =>
+    (window as any).sent.map((m: any) => m.type),
+  );
+  expect(sent).toContain("setup");
+  expect(sent).not.toContain("connectPersonal");
+  await expect(page.locator(".provenance")).toBeHidden();
+});
+
+test("on-demand chats load by request and keep refresh instructions beside the results", async ({
+  page,
+}) => {
+  await page.goto("/sidebar");
+  await render(page, { connection: "onDemand", chats: [], hasMore: false });
+  await expect(
+    page.getByRole("heading", { name: "On-demand chats" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Load chats" }).click();
+  expect(await page.evaluate(() => (window as any).sent.at(-1).type)).toBe(
+    "refresh",
+  );
+  await render(page, { connection: "onDemand" });
+  await expect(page.locator(".chat-row").first()).toBeVisible();
+  await expect(
+    page.getByText("On-demand chats · Refresh for updates"),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Load chats" })).toBeHidden();
+});

@@ -5,7 +5,7 @@ branch = "main"
 lint = true
 lint_command = "make check"
 tests = true
-test_command = "make test-all"
+test_command = "make release-checks"
 
 # Vership prepares versions and Git releases. VSIX packaging is checked above;
 # Marketplace publication requires a separate approved publication workflow.

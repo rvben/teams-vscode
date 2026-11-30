@@ -62,6 +62,7 @@ export class DesktopActions {
   async execute(action: DesktopAction, preferred?: Profile): Promise<void> {
     if (this.running) return;
     this.running = true;
+    let attempted = false;
     this.host.busy(true);
     try {
       const profiles = await this.host.profiles();
@@ -83,12 +84,13 @@ export class DesktopActions {
         profile = choice === "new" ? await this.host.create() : choice;
       }
       if (!profile || !(await this.host.confirm(action, profile))) return;
+      attempted = true;
       await this.host.select(profile);
       await this.host.run(action, profile);
     } finally {
       this.running = false;
       this.host.busy(false);
-      await this.host.refresh();
+      if (attempted) await this.host.refresh();
     }
   }
 }
@@ -114,12 +116,17 @@ export function accountProfileArgs(
   )
     throw new Error("Refresh the desktop profile before choosing an account.");
   const client =
-    c.desktop_client === "browser_core" ? "browser-core" : c.desktop_client;
-  if (client === "browser-core" && account !== "personal")
-    throw new Error(
-      "Lightweight browser connections support personal accounts. Set up a separate browser connection for work or school.",
-    );
-  if (client && !["native", "browser", "browser-core"].includes(String(client)))
+    c.desktop_client === "browser_core"
+      ? "browser-core"
+      : c.desktop_client === "on_demand"
+        ? "on-demand"
+        : c.desktop_client;
+  if (
+    client &&
+    !["native", "browser", "browser-core", "on-demand", "dedicated"].includes(
+      String(client),
+    )
+  )
     throw new Error("Refresh this connection before choosing an account.");
   return [
     "init",
@@ -130,10 +137,14 @@ export function accountProfileArgs(
     String(c.desktop_port),
     "--desktop-account",
     account,
-    ...(client === "browser" || client === "browser-core"
+    ...(client === "browser" ||
+    client === "browser-core" ||
+    client === "dedicated" ||
+    client === "on-demand"
       ? ["--desktop-client", client]
       : []),
-    ...(client !== "native" && client && c.browser_auto_start === true
+    ...((client === "browser" || client === "browser-core") &&
+    c.browser_auto_start === true
       ? ["--auto-start"]
       : []),
     ...(c.read_only === false ? ["--allow-send"] : []),

@@ -44,6 +44,7 @@ export class Conversation {
     readonly scope: string,
     private store: PendingStore,
     private changed: () => void,
+    private onDemand = false,
   ) {}
   async initialize() {
     try {
@@ -223,7 +224,7 @@ export class Conversation {
       this.externalSending = false;
       if (this.alive) this.changed();
     }
-    if (this.alive) await this.refresh().catch(() => {});
+    if (this.alive && !this.onDemand) await this.refresh().catch(() => {});
   }
   async check(): Promise<void> {
     if (this.checking || this.sending) return;

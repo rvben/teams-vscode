@@ -22,12 +22,7 @@ export async function joinBrowsers(
       const config = obj(
         await api.call(["config", "show"], { profile: profile.name }),
       );
-      if (
-        !["browser", "browser_core", "browser-core"].includes(
-          str(config.desktop_client),
-        )
-      )
-        continue;
+      if (str(config.desktop_client) !== "browser") continue;
       await api.startBrowserLifetime(keepAlive);
       await api.call(["desktop", "status"], {
         profile: profile.name,

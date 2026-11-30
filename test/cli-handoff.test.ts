@@ -16,7 +16,7 @@ test("browser handoff joins before status and skips deleted or native profiles",
         call: async (args) => {
           events.push(args.join(" "));
           if (args[0] === "profile") return { items: [browser] };
-          if (args[0] === "config") return { desktop_client: "browser_core" };
+          if (args[0] === "config") return { desktop_client: "browser" };
           return {};
         },
         startBrowserLifetime: async () => {
@@ -83,4 +83,26 @@ test("a lasting connection error remains recoverable and exposes its reason", as
       false,
     );
   assert.deepEqual(reasons, [failure, failure]);
+});
+
+test("a personal browser belongs to its window and never joins the shared supervisor", async () => {
+  const calls: string[] = [];
+  assert(
+    await joinBrowsers(
+      {
+        call: async (args) => {
+          calls.push(args.join(" "));
+          return args[0] === "profile"
+            ? { items: [browser] }
+            : { desktop_client: "dedicated" };
+        },
+        startBrowserLifetime: async () => {
+          throw Error("Unexpected shared browser supervisor");
+        },
+      },
+      [browser],
+      false,
+    ),
+  );
+  assert.deepEqual(calls, ["profile list", "config show"]);
 });

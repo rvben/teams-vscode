@@ -92,6 +92,7 @@ export interface SidebarAction {
     | "refresh"
     | "more"
     | "profile"
+    | "connectPersonal"
     | "connection"
     | "selectAccount"
     | "setup";
@@ -121,6 +122,7 @@ export function validSidebarAction(
     "refresh",
     "more",
     "profile",
+    "connectPersonal",
     "connection",
     "selectAccount",
     "setup",

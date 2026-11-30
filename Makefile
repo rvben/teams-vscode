@@ -1,4 +1,4 @@
-.PHONY: deps check test build test-ui test-host test-host-headless test-all package browser-deps verify-release-tag release-assets github-release
+.PHONY: deps check test verify-managed-cli release-checks build test-ui test-host test-host-headless test-all package browser-deps verify-release-tag release-assets github-release
 
 deps:
 	npm ci
@@ -29,10 +29,15 @@ package:
 
 test-all: test test-ui test-host package
 
+verify-managed-cli:
+	node --import tsx scripts/verify-managed-cli.ts
+
+release-checks: test-all verify-managed-cli
+
 verify-release-tag:
 	node -e "const p = require('./package.json'); if ('v' + p.version !== process.env.RELEASE_TAG || p.preview) throw Error('Expected stable tag v' + p.version)"
 
-release-assets: verify-release-tag
+release-assets: verify-release-tag verify-managed-cli
 	$(MAKE) package
 	node scripts/verify-package.mjs --checksum
 

@@ -90,7 +90,8 @@ test("Canceling setup or confirmation never opens a debugging connection", async
         (e) => e.startsWith("connect:") || e.startsWith("select:"),
       ),
     );
-    assert.deepEqual(f.events.slice(-2), ["busy:false", "refresh"]);
+    assert.equal(f.events.at(-1), "busy:false");
+    assert(!f.events.includes("refresh"));
   }
 });
 
@@ -103,7 +104,7 @@ test("Multiple desktop profiles are chosen explicitly; dismissing leaves them un
     return undefined;
   };
   await f.actions.execute("connect");
-  assert.deepEqual(f.events, ["busy:true", "busy:false", "refresh"]);
+  assert.deepEqual(f.events, ["busy:true", "busy:false"]);
   f.host.choose = async () => second;
   await f.actions.execute("connect");
   assert(f.events.includes("connect:second"));
@@ -113,12 +114,7 @@ test("Disconnect and recovery never create a desktop profile", async () => {
   for (const action of ["disconnect", "recover"] as const) {
     const f = fixture();
     await f.actions.execute(action);
-    assert.deepEqual(f.events, [
-      "busy:true",
-      "noProfile",
-      "busy:false",
-      "refresh",
-    ]);
+    assert.deepEqual(f.events, ["busy:true", "noProfile", "busy:false"]);
   }
 });
 
@@ -293,11 +289,12 @@ test("Browser account settings retain the client and auto-start while unsupporte
     );
     assert(args.includes("--auto-start"));
     assert(args.includes("--allow-send"));
-    if (client === "browser_core")
-      assert.throws(
-        () => accountProfileArgs(config, "work-school"),
-        /personal/,
-      );
+    const work = accountProfileArgs(config, "work-school");
+    assert.equal(work[work.indexOf("--desktop-account") + 1], "work-school");
+    assert.equal(
+      work[work.indexOf("--desktop-client") + 1],
+      client.replace("_", "-"),
+    );
   }
   assert.throws(() =>
     accountProfileArgs(

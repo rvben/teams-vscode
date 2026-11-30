@@ -294,6 +294,40 @@ function renderList() {
         search.focus();
       }
     : () => post("setup");
+  if (
+    state.connection === "onDemand" &&
+    !state.chats.length &&
+    !state.loading &&
+    !filtering
+  ) {
+    emptyTitle.textContent = "On-demand chats";
+    emptyText.textContent =
+      "Load your conversations when you need them. The browser closes after each request.";
+    emptyAction.hidden = false;
+    emptyAction.textContent = "Load chats";
+    emptyAction.onclick = () => post("refresh");
+  } else if (state.connection === "lightweight") {
+    empty.hidden = false;
+    emptyTitle.textContent = "Open chats in VS Code";
+    emptyText.textContent =
+      "This profile uses the lightweight CLI. Add a dedicated browser profile to read and reply here.";
+    emptyAction.hidden = false;
+    emptyAction.textContent = "Set up a dedicated browser";
+    emptyAction.onclick = () => post("setup");
+  } else if (state.connection === "personalClosed") {
+    empty.hidden = false;
+    const work = state.accountLabel === "Work or school";
+    emptyTitle.textContent = work
+      ? "Work or school chats are closed"
+      : "Personal chats are closed";
+    emptyText.textContent =
+      "Teams may reopen your last conversation and mark it read when you connect.";
+    emptyAction.hidden = false;
+    emptyAction.textContent = work
+      ? "Connect to work or school chats"
+      : "Connect to personal chats";
+    emptyAction.onclick = () => post("connectPersonal");
+  }
   more.hidden = !state.hasMore;
   more.disabled = state.loading;
   more.textContent = state.loading ? "Loading…" : "Load more conversations";
@@ -353,15 +387,29 @@ window.addEventListener("message", (event) => {
         : state.ready
           ? "Show connection"
           : "Set up a connection";
-  provenance.textContent = state.cached
-    ? "From Teams on this computer"
-    : state.profile
-      ? "From Microsoft 365"
-      : "Your conversations stay in their account";
+  const lightweight = state.connection === "lightweight";
+  controlRow.hidden = lightweight;
+  options.hidden = lightweight;
+  footer.hidden = lightweight;
+  const dedicated = ["personalClosed", "personalConnected"].includes(
+    state.connection,
+  );
+  provenance.textContent =
+    state.connection === "onDemand"
+      ? "On-demand chats · Refresh for updates"
+      : dedicated
+        ? "From Teams in your dedicated browser"
+        : state.cached
+          ? "From Teams on this computer"
+          : state.profile
+            ? "From Microsoft 365"
+            : "Your conversations stay in their account";
   provenance.title = state.cached
     ? "Shows chats available in Teams on this computer. Earlier chats may be missing."
     : "";
-  connection.dataset.connected = String(state.connection === "connected");
+  connection.dataset.connected = String(
+    ["connected", "personalConnected"].includes(state.connection),
+  );
   renderList();
 });
 post("ready");

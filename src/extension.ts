@@ -1,4 +1,11 @@
 import * as vscode from "vscode";
+import {
+  dedicatedConnectionAction,
+  PersonalSession,
+  isLightweightProfile,
+  isOnDemand,
+  usesDedicatedSession,
+} from "./personal-session";
 import { randomUUID } from "node:crypto";
 import { Cli, CliError } from "./cli";
 import { joinBrowsers } from "./cli-handoff";
@@ -61,6 +68,7 @@ interface Tab {
   panel?: vscode.WebviewPanel;
   timer?: NodeJS.Timeout;
   failures: number;
+  onDemand?: string;
   retryAt?: number;
   ready?: boolean;
   readThroughAtOpen?: string;
@@ -96,6 +104,8 @@ export async function activate(context: vscode.ExtensionContext) {
     chats: Chat[] = [],
     cursor = "",
     generation = 0,
+    demandConsent = "",
+    sidebarIdentity = "",
     loadAbort: AbortController | undefined,
     loading = false,
     ready = false,
@@ -231,13 +241,21 @@ export async function activate(context: vscode.ExtensionContext) {
           await vscode.commands.executeCommand("teams.newMessage");
           break;
         case "refresh":
-          await refresh();
+          await refresh(false, true);
           break;
         case "more":
-          await refresh(true);
+          await refresh(true, true);
           break;
         case "profile":
           await chooseProfile();
+          break;
+        case "connectPersonal":
+          if (
+            connectionState === "personalClosed" &&
+            active &&
+            usesDedicatedSession(await connectionConfig(active, false))
+          )
+            await connection("connect", active);
           break;
         case "connection":
           await vscode.commands.executeCommand("teams.connection.focus");
@@ -272,7 +290,10 @@ export async function activate(context: vscode.ExtensionContext) {
       loading,
       ready,
       error: sidebarError,
-      cached: sidebarCached || active?.backend === "desktop",
+      cached:
+        sidebarCached ||
+        (active?.backend === "desktop" &&
+          !["personalClosed", "personalConnected"].includes(connectionState)),
       hasMore: !!cursor,
       connection: connectionState,
       selected: selectedChat,
@@ -338,7 +359,12 @@ export async function activate(context: vscode.ExtensionContext) {
       const candidate = new Cli(selected.executable, log, prefix);
       usedClis.add(candidate);
       try {
-        const verifiedVersion = await candidate.verify();
+        const verifiedVersion = await candidate.verify(
+          selected.source === "managed" &&
+            selected.managedVersion === CLI_VERSION
+            ? CLI_VERSION
+            : undefined,
+        );
         if (
           disposed ||
           change !== cliChange ||
@@ -399,6 +425,7 @@ export async function activate(context: vscode.ExtensionContext) {
     const idle = () =>
       !loading &&
       !connectionBusy &&
+      !cli?.hasPersonalSession &&
       setupTerminals === 0 &&
       !recipientPicker &&
       !guidedSetup.busy &&
@@ -515,17 +542,7 @@ export async function activate(context: vscode.ExtensionContext) {
         configured = settings().get<string>("cliPath", "");
       updateAutomatic = automatic;
       temporaryInstallFailure = false;
-      const verify = async (api: Cli) => {
-        const actual = await api.verify();
-        if (
-          actual !== CLI_VERSION ||
-          (process.platform !== "win32" && !api.browserLifetimeSupported)
-        )
-          throw new Error(
-            "The downloaded CLI does not provide the expected version and browser cleanup support.",
-          );
-        return actual;
-      };
+      const verify = (api: Cli) => api.verify(CLI_VERSION);
       const executable = await installCli(context.globalStorageUri.fsPath, {
         verify: async (path) => {
           const staged = new Cli(path);
@@ -685,7 +702,8 @@ export async function activate(context: vscode.ExtensionContext) {
     const config = obj(
       await api.call(["config", "show"], { profile: profile.name }),
     );
-    if (supervise && isBrowser(config)) await superviseBrowser(api);
+    if (supervise && config.desktop_client === "browser")
+      await superviseBrowser(api);
     return config;
   }
   async function readConnection(selected: Profile | undefined, run: number) {
@@ -701,9 +719,10 @@ export async function activate(context: vscode.ExtensionContext) {
       }
       return;
     }
+    let config: Record<string, unknown> | undefined;
     try {
       const api = await getCli();
-      const config = await connectionConfig(selected);
+      config = await connectionConfig(selected);
       if (run !== generation) return;
       selected.accountLabel = accountLabel(selected.backend, config);
       browserConnection = isBrowser(config);
@@ -713,6 +732,22 @@ export async function activate(context: vscode.ExtensionContext) {
         browserConnection,
       );
       summary();
+      if (isOnDemand(config)) {
+        showConnection("onDemand");
+        return config;
+      }
+      if (isLightweightProfile(config)) {
+        showConnection("lightweight");
+        return config;
+      }
+      if (usesDedicatedSession(config)) {
+        showConnection(
+          api.personal(selected.name, config)
+            ? "personalConnected"
+            : "personalClosed",
+        );
+        return config;
+      }
       const status = await api.call(["desktop", "status"], {
         profile: selected.name,
         timeout: 30_000,
@@ -728,13 +763,17 @@ export async function activate(context: vscode.ExtensionContext) {
                 : "This CLI keeps the browser running after VS Code exits. Use Disconnect browser before exiting; automatic cleanup requires a CLI with browser supervision support.";
         }
       }
+      return config;
     } catch {
       if (run === generation) showConnection("unavailable");
+      return config;
     }
   }
   async function selectProfile(profile: Profile) {
     ++generation;
     loadAbort?.abort();
+    loading = false;
+    if (active?.name !== profile.name) demandConsent = "";
     active = profile;
     chats = [];
     cursor = "";
@@ -748,6 +787,7 @@ export async function activate(context: vscode.ExtensionContext) {
   async function discoverProfiles(signal?: AbortSignal) {
     const api = await getCli();
     const list = profiles(await api.call(["profile", "list"], { signal }));
+    await api.reconcilePersonal(list, signal);
     const available = await Promise.all(
       list.map(async (profile) => {
         if (profile.backend === "desktop") return profile;
@@ -781,8 +821,31 @@ export async function activate(context: vscode.ExtensionContext) {
     summary();
     return allProfiles;
   }
-  async function refresh(more = false) {
-    if (loading && more) return;
+  async function allowOnDemand(
+    api: Cli,
+    profile: Profile,
+    config: Record<string, unknown>,
+  ) {
+    const identity = identityForAction(api, profile, config);
+    if (identity === demandConsent) return true;
+    const button = "Load on-demand chats";
+    if (
+      (await vscode.window.showWarningMessage(
+        button + "?",
+        {
+          modal: true,
+          detail:
+            "Teams may reopen your last conversation and mark it read. The browser closes when the request finishes. Refresh to check for new messages.",
+        },
+        button,
+      )) !== button
+    )
+      return false;
+    demandConsent = identity;
+    return true;
+  }
+  async function refresh(more = false, manual = false) {
+    if (loading && (more || connectionState === "onDemand")) return;
     const run = ++generation;
     loadAbort?.abort();
     const abort = new AbortController();
@@ -798,16 +861,54 @@ export async function activate(context: vscode.ExtensionContext) {
         summary();
       }
       if (run !== generation) return;
-      await readConnection(active, run);
+      const config = await readConnection(active, run);
       if (run !== generation || !active) return;
       const selected = active;
       const targetCount = more ? 50 : Math.max(50, chats.length);
       sidebarError = "";
       renderSidebar();
       const api = await getCli();
+      if (selected.backend === "desktop" && !config)
+        throw new CliError("desktop_error");
+      const identity = identityForAction(api, selected, config ?? {});
+      if (sidebarIdentity !== identity) {
+        chats = [];
+        cursor = "";
+        selectedChat = "";
+        sidebarCached = false;
+        sidebarIdentity = identity;
+      }
+      if (
+        config &&
+        isOnDemand(config) &&
+        (!manual ||
+          !(await allowOnDemand(api, selected, config)) ||
+          run !== generation)
+      )
+        return;
+      if (config && isLightweightProfile(config)) {
+        chats = [];
+        cursor = "";
+        selectedChat = "";
+        sidebarCached = false;
+        return;
+      }
+      const session =
+        config && isOnDemand(config)
+          ? api.onDemand(selected.name, config)
+          : config && usesDedicatedSession(config)
+            ? api.personal(selected.name, config)
+            : api;
+      if (!session) {
+        chats = [];
+        cursor = "";
+        selectedChat = "";
+        sidebarCached = false;
+        return;
+      }
       const readPage = async (next: string) =>
         page(
-          await api.call(
+          await session.call(
             [
               "chats",
               "list",
@@ -956,7 +1057,13 @@ export async function activate(context: vscode.ExtensionContext) {
     void tab.panel?.webview.postMessage({ type: "state", state });
   }
   function canPoll(tab: Tab) {
-    return tab.panel?.active && vscode.window.state.focused;
+    const api = tab.session.api;
+    return (
+      !tab.onDemand &&
+      (!(api instanceof PersonalSession) || api.isSelected(tab.chat.id)) &&
+      tab.panel?.active &&
+      vscode.window.state.focused
+    );
   }
   context.subscriptions.push(
     vscode.window.onDidChangeWindowState(() => {
@@ -1022,6 +1129,18 @@ export async function activate(context: vscode.ExtensionContext) {
     const config = obj(
       await api.call(["config", "show"], { profile: selected.name }),
     );
+    const onDemand = isOnDemand(config)
+      ? identityForAction(api, selected, config)
+      : undefined;
+    if (onDemand && !(await allowOnDemand(api, selected, config))) return;
+    const personal = !onDemand && usesDedicatedSession(config);
+    const sessionApi = onDemand
+      ? api.onDemand(selected.name, config)
+      : personal
+        ? api.personal(selected.name, config)
+        : api;
+    if (!sessionApi) throw new CliError("personal_connect");
+    if (personal) await api.personal(selected.name, config)!.open(value.id);
     selected.readOnly = config.read_only === true;
     selected.accountLabel = accountLabel(selected.backend, config);
     const scope = JSON.stringify([
@@ -1030,6 +1149,17 @@ export async function activate(context: vscode.ExtensionContext) {
       value.id,
     ]);
     let tab = tabs.get(scope);
+    if (
+      tab &&
+      (tab.onDemand !== onDemand ||
+        (personal && tab.session.api !== sessionApi))
+    ) {
+      drafts.set(scope, tab.session.draft);
+      tab.panel?.dispose();
+      tab.session.dispose();
+      tabs.delete(scope);
+      tab = undefined;
+    }
     if (tab) {
       tab.session.profile.accountLabel = selected.accountLabel;
       tab.chat = value;
@@ -1045,14 +1175,15 @@ export async function activate(context: vscode.ExtensionContext) {
       const token = randomUUID();
       let created: Tab;
       const session = new Conversation(
-        api,
+        sessionApi,
         selected,
         value.id,
         scope,
         store,
         () => update(created),
+        !!onDemand,
       );
-      created = { session, chat: value, token, failures: 0 };
+      created = { session, chat: value, token, failures: 0, onDemand };
       tab = created;
       tabs.set(scope, created);
       session.draft = drafts.get(scope) ?? "";
@@ -1094,6 +1225,15 @@ export async function activate(context: vscode.ExtensionContext) {
               }
               break;
             case "refresh":
+              if (personal) {
+                if (!current.panel?.active || !vscode.window.state.focused)
+                  return;
+                const personalSession = api.personal(selected.name, config);
+                if (!personalSession || personalSession !== s.api)
+                  throw new CliError("personal_connect");
+                await personalSession.open(value.id);
+                schedule(current);
+              }
               await s.refresh();
               current.failures = 0;
               break;
@@ -1205,6 +1345,10 @@ export async function activate(context: vscode.ExtensionContext) {
       const config = obj(
         await api.call(["config", "show"], { profile: selected.name }),
       );
+      if (usesDedicatedSession(config))
+        throw new Error(
+          "This browser profile can reply to existing conversations. Start a new chat in Teams, then refresh the list.",
+        );
       selected.accountLabel = accountLabel(selected.backend, config);
       if (config.read_only === true)
         throw new Error(
@@ -1462,6 +1606,23 @@ export async function activate(context: vscode.ExtensionContext) {
       ),
     );
   }
+  let confirmationIdentity = "";
+  function identityForAction(
+    api: Cli,
+    profile: Profile,
+    config: Record<string, unknown>,
+  ) {
+    return JSON.stringify([
+      api.executable,
+      profile.name,
+      config.config_path,
+      config.backend,
+      config.desktop_client,
+      config.desktop_account,
+      config.desktop_port,
+      config.read_only,
+    ]);
+  }
   const desktop = new DesktopActions({
     profiles: async () => loadProfiles(),
     current: () => active,
@@ -1497,8 +1658,30 @@ export async function activate(context: vscode.ExtensionContext) {
       );
     },
     confirm: async (action, profile) => {
+      const config = await connectionConfig(profile, false);
+      confirmationIdentity = identityForAction(await getCli(), profile, config);
       if (action === "recover") return true;
-      const config = await connectionConfig(profile, action === "connect");
+      if (isOnDemand(config))
+        return (
+          action !== "connect" || allowOnDemand(await getCli(), profile, config)
+        );
+      if (action === "connect" && dedicatedConnectionAction(config, action)) {
+        const button =
+          accountLabel("desktop", config) === "Work or school"
+            ? "Connect to work or school chats"
+            : "Connect to personal chats";
+        return (
+          (await vscode.window.showWarningMessage(
+            button + "?",
+            {
+              modal: true,
+              detail:
+                "Teams may reopen your last conversation and mark it read. New messages in the open chat may also be marked read while the browser is connected. Disconnect or close this window to end the session.",
+            },
+            button,
+          )) === button
+        );
+      }
       const browser = isBrowser(config);
       const label =
         action === "connect"
@@ -1524,7 +1707,32 @@ export async function activate(context: vscode.ExtensionContext) {
     select: selectProfile,
     run: async (action, profile) => {
       showConnection("busy");
-      const config = await connectionConfig(profile, action === "connect");
+      const config = await connectionConfig(profile, false);
+      const currentApi = await getCli();
+      if (
+        identityForAction(currentApi, profile, config) !== confirmationIdentity
+      )
+        throw new Error(
+          "The selected connection changed. Review it and connect again.",
+        );
+      const dedicated = dedicatedConnectionAction(config, action);
+      if (action === "connect" && isBrowser(config) && !dedicated)
+        await superviseBrowser(currentApi);
+      if (isOnDemand(config)) {
+        if (action === "connect") await refresh(false, true);
+        else {
+          demandConsent = "";
+          await currentApi.closePersonal(profile.name);
+        }
+        return;
+      }
+      if (dedicated) {
+        const api = await getCli();
+        if (action === "connect")
+          await api.startPersonal(profile.name, config, false);
+        else await api.closePersonal(profile.name);
+        return;
+      }
       const label = isBrowser(config) ? "browser" : "desktop";
       await vscode.window.withProgress(
         {
@@ -1567,9 +1775,14 @@ export async function activate(context: vscode.ExtensionContext) {
     refresh: () => refresh(),
   });
   function isBrowser(config: Record<string, unknown>) {
-    return ["browser", "browser_core", "browser-core"].includes(
-      str(config.desktop_client),
-    );
+    return [
+      "browser",
+      "browser_core",
+      "browser-core",
+      "dedicated",
+      "on_demand",
+      "on-demand",
+    ].includes(str(config.desktop_client));
   }
   const guidedSetup = new GuidedSetup({
     profiles: async () =>
@@ -1598,6 +1811,43 @@ export async function activate(context: vscode.ExtensionContext) {
           return;
         }
       }
+      if (action === "browserSignIn" && profile) {
+        const config = await connectionConfig(profile, false);
+        if (usesDedicatedSession(config)) {
+          const button =
+            accountLabel("desktop", config) === "Work or school"
+              ? "Connect to work or school chats"
+              : "Connect to personal chats";
+          if (
+            (await vscode.window.showWarningMessage(
+              button + "?",
+              {
+                modal: true,
+                detail:
+                  "Sign in in the dedicated Teams window. Teams may reopen your last conversation and mark it read.",
+              },
+              button,
+            )) !== button
+          )
+            return;
+          await api.startPersonal(profile.name, config, true);
+          const finish = isOnDemand(config)
+            ? "Finish sign-in"
+            : "Continue headless";
+          if (
+            (await vscode.window.showInformationMessage(
+              "Finish signing in in the Teams window, then continue here.",
+              finish,
+            )) === finish
+          ) {
+            if (!isOnDemand(config))
+              await api.startPersonal(profile.name, config, false);
+          }
+          if (isOnDemand(config)) await api.closePersonal(profile.name);
+          await refresh();
+          return;
+        }
+      }
       if (
         action === "browserSignIn" &&
         (!profile || !isBrowser(await connectionConfig(profile)))
@@ -1611,7 +1861,7 @@ export async function activate(context: vscode.ExtensionContext) {
           : ["--profile", profile!.name, "desktop", "login"];
       // Native terminals use the remote workspace host in SSH/WSL windows.
       // Never pass a trusted local executable path to a different computer.
-      if (vscode.env.remoteName) {
+      if (setupNeedsLocalWindow()) {
         await vscode.window.showInformationMessage(
           "Open a local VS Code window to run guided account setup. Once connected, your chats remain available in this remote window.",
         );
@@ -1639,7 +1889,10 @@ export async function activate(context: vscode.ExtensionContext) {
               ? "Teams account setup"
               : "Teams browser sign-in",
           shellPath: api.executable,
-          env: api.environment,
+          env: {
+            ...api.environment,
+            TEAMS_COMPANION_SETUP: action === "setup" ? "1" : undefined,
+          },
           shellArgs: [
             ...(context.extensionMode === vscode.ExtensionMode.Test &&
             process.env.TEAMS_COMPANION_TEST_FIXTURE
@@ -1726,6 +1979,15 @@ export async function activate(context: vscode.ExtensionContext) {
     profile?: Profile,
   ) {
     return desktop.execute(action, profile);
+  }
+  function setupNeedsLocalWindow() {
+    return (
+      !!vscode.env.remoteName &&
+      !(
+        vscode.env.remoteName === "wsl" &&
+        context.extension.extensionKind === vscode.ExtensionKind.Workspace
+      )
+    );
   }
   let selectingAccount = false;
   async function chooseDesktopAccount(profile = active, requestedChat?: Chat) {
@@ -1820,7 +2082,7 @@ export async function activate(context: vscode.ExtensionContext) {
         return guidedSetup.execute("browserSignIn", profile);
       throw new Error("Sign in directly in Teams for desktop profiles.");
     }
-    if (vscode.env.remoteName) {
+    if (setupNeedsLocalWindow()) {
       await vscode.window.showInformationMessage(
         "Open a local VS Code window to sign in to this Teams profile, then return here.",
       );
@@ -1978,7 +2240,15 @@ export async function activate(context: vscode.ExtensionContext) {
     output.appendLine(
       `Host: ${process.platform}/${process.arch}; CLI: ${version}; backend: ${str(config.backend) || "unselected"}; read-only: ${config.read_only === true}; replies enabled: ${settings().get("repliesEnabled", false)}`,
     );
-    if (active?.backend === "desktop") {
+    if (active?.backend === "desktop" && isLightweightProfile(config)) {
+      output.appendLine("Lightweight CLI browser profile.");
+    } else if (active?.backend === "desktop" && usesDedicatedSession(config)) {
+      output.appendLine(
+        api.personal(active.name, config)
+          ? "Dedicated Teams browser connected."
+          : "Dedicated Teams browser closed.",
+      );
+    } else if (active?.backend === "desktop") {
       const result = obj(
         await api.call(["desktop", "status"], { profile: active.name }),
       );
@@ -2005,8 +2275,8 @@ export async function activate(context: vscode.ExtensionContext) {
   register("teams.findChat", findChat);
   register("teams.newMessage", newMessage);
   register("teams.selectSidebarLayout", chooseSidebarLayout);
-  register("teams.refresh", () => refresh());
-  register("teams.loadMoreChats", () => refresh(true));
+  register("teams.refresh", () => refresh(false, true));
+  register("teams.loadMoreChats", () => refresh(true, true));
   register("teams.selectProfile", chooseProfile);
   register("teams.setup", () => setup());
   register("teams.guidedSetup", () => guidedSetup.execute());
@@ -2168,7 +2438,12 @@ export async function activate(context: vscode.ExtensionContext) {
       const candidate = new Cli(configured, log);
       try {
         await verifyManaged(configured, context.globalStorageUri.fsPath);
-        const nextVersion = await candidate.verify();
+        const nextVersion = await candidate.verify(
+          managedVersion(configured, context.globalStorageUri.fsPath) ===
+            CLI_VERSION
+            ? CLI_VERSION
+            : undefined,
+        );
         if (
           nextVersion !==
           managedVersion(configured, context.globalStorageUri.fsPath)
@@ -2226,6 +2501,9 @@ export async function activate(context: vscode.ExtensionContext) {
     version = "";
     ++generation;
     loadAbort?.abort();
+    loading = false;
+    demandConsent = "";
+    sidebarIdentity = "";
     active = undefined;
     allProfiles = [];
     availableProfiles = [];

@@ -29,7 +29,8 @@
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
-    "ui"
+    "ui",
+    "workspace"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -212,6 +213,26 @@
     "viewsWelcome": [
       {
         "view": "teams.connection",
+        "contents": "On-demand chats open Teams for each request. Refresh to check for messages.\n[Load chats](command:teams.refresh)\n[Sign in to browser chats](command:teams.signInBrowser)\n[Choose profile](command:teams.selectProfile)",
+        "when": "teams.connectionState == onDemand"
+      },
+      {
+        "view": "teams.connection",
+        "contents": "Browser chats are closed in this window. Teams may reopen your last conversation and mark it read when you connect.\n[Connect to browser chats](command:teams.connect)\n[Sign in to browser chats](command:teams.signInBrowser)\n[Choose profile](command:teams.selectProfile)",
+        "when": "teams.connectionState == personalClosed"
+      },
+      {
+        "view": "teams.connection",
+        "contents": "This profile uses the lightweight CLI. Add a dedicated browser profile for chats in VS Code.\n[Guided Account Setup](command:teams.guidedSetup)",
+        "when": "teams.connectionState == lightweight"
+      },
+      {
+        "view": "teams.connection",
+        "contents": "Your dedicated Teams browser is open.\n[Refresh conversations](command:teams.refresh)\n[Sign in to browser chats](command:teams.signInBrowser)\n[Disconnect browser chats](command:teams.disconnect)",
+        "when": "teams.connectionState == personalConnected"
+      },
+      {
+        "view": "teams.connection",
         "contents": "Preparing your Teams connection\u2026",
         "when": "teams.connectionState == checking"
       },
@@ -387,7 +408,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Absolute path to a trusted Teams CLI executable. Empty uses PATH or the extension's verified download. Runs on the local VS Code host, including in WSL/SSH windows."
+          "description": "Absolute path to a trusted Teams CLI executable. Empty uses PATH or the extension's verified download. Runs on the extension host. A WSL workspace installation uses the Linux CLI in that distribution."
         },
         "teamsCompanion.repliesEnabled": {
           "type": "boolean",

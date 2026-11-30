@@ -88,6 +88,26 @@ export async function run() {
     true,
     "Account chooser returns after another profile signs in",
   );
+  process.env.TEAMS_COMPANION_TEST_PERSONAL_BROWSER = "1";
+  try {
+    await writeFile(reads, "");
+    await vscode.commands.executeCommand("teams.refresh");
+    assert.equal(api.connection().state, "personalClosed");
+    assert.equal(api.snapshot().chats, 0);
+    assert.equal(
+      await readFile(reads, "utf8"),
+      "",
+      "Personal profile discovery never loads chats before Connect",
+    );
+    process.env.TEAMS_COMPANION_TEST_PERSONAL_BROWSER = "legacy";
+    await vscode.commands.executeCommand("teams.refresh");
+    assert.equal(api.connection().state, "lightweight");
+    assert.equal(api.snapshot().chats, 0);
+    assert.equal(await readFile(reads, "utf8"), "");
+  } finally {
+    delete process.env.TEAMS_COMPANION_TEST_PERSONAL_BROWSER;
+    await vscode.commands.executeCommand("teams.refresh");
+  }
   const details = api.cliDetails();
   assert.equal(
     details.source,

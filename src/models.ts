@@ -175,6 +175,19 @@ export function mergeMessages(old: Message[], incoming: Message[]): Message[] {
 }
 export function friendly(kind: string): string {
   const messages: Record<string, string> = {
+    personal_draft:
+      "Teams did not send this reply. Choose Sign in to browser chats in Connection to review the draft in the dedicated browser.",
+    personal_send_blocked:
+      "Teams could not verify the open composer or its draft. Review this chat in Teams before trying again.",
+    lightweight_profile: "This profile uses the experimental low-memory CLI connection. For chats here, open Guided Account Setup and choose a dedicated browser profile.",
+    profile_changed: "This connection changed. Select the profile again before opening its chats.",
+    personal_connect: "Connect to browser chats to open this conversation.",
+    personal_cli:
+      "This CLI does not support this isolated browser session. Select a compatible Teams CLI.",
+    personal_selection:
+      "Refresh this conversation to select it in the dedicated browser.",
+    personal_history:
+      "Teams has not shown this conversation yet. Check your sign-in and refresh.",
     auth: "Sign in to this profile in Teams or run Teams: Sign In to Graph Profile.",
     read_only:
       "This CLI profile is read-only. Use a profile configured to allow sending.",

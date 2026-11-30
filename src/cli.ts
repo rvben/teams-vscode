@@ -3,6 +3,12 @@ import {
   BROWSER_CLIENT_ENV,
   BROWSER_KEEP_ALIVE_ENV,
 } from "./browser-lifetime";
+import {
+  PersonalSession,
+  isOnDemand,
+  chatRequest,
+  usesDedicatedSession,
+} from "./personal-session";
 import { spawn } from "node:child_process";
 import { obj, str, friendly } from "./models";
 
@@ -31,6 +37,158 @@ export interface Api {
 }
 export class Cli implements Api {
   private commands = new Set<string>();
+  private personalSessions = new Map<
+    string,
+    { identity: string; session: PersonalSession }
+  >();
+  private startingPersonal = new Set<string>();
+  get hasPersonalSession() {
+    return (
+      this.startingPersonal.size > 0 ||
+      [...this.personalSessions.values()].some((s) => s.session.connected)
+    );
+  }
+  private personalIdentity(profile: string, config: Record<string, unknown>) {
+    return JSON.stringify([
+      profile,
+      config.config_path,
+      config.desktop_port,
+      config.desktop_account,
+      config.desktop_client,
+      config.read_only,
+    ]);
+  }
+  personal(profile: string, config: Record<string, unknown>) {
+    const entry = this.personalSessions.get(profile);
+    return entry?.identity === this.personalIdentity(profile, config) &&
+      entry.session.connected
+      ? entry.session
+      : undefined;
+  }
+  async reconcilePersonal(
+    profiles: { name: string; backend: string }[],
+    signal?: AbortSignal,
+  ) {
+    for (const [name, entry] of this.personalSessions) {
+      if (signal?.aborted) return;
+      const exists = profiles.some(
+        (profile) => profile.name === name && profile.backend === "desktop",
+      );
+      const config = exists
+        ? obj(await this.call(["config", "show"], { profile: name, signal }))
+        : undefined;
+      if (signal?.aborted || this.personalSessions.get(name) !== entry)
+        continue;
+      if (!config || this.personalIdentity(name, config) !== entry.identity)
+        await this.closePersonal(name);
+    }
+  }
+  async startPersonal(
+    profile: string,
+    config: Record<string, unknown>,
+    visible: boolean,
+    signal?: AbortSignal,
+  ) {
+    if (visible && this.onDemandBusy.has(profile))
+      throw new CliError("desktop_busy");
+    if (!usesDedicatedSession(config)) throw new CliError("personal_connect");
+    if (
+      !["personal", "work_school", "work-school"].includes(
+        String(config.desktop_account),
+      )
+    )
+      throw new CliError("personal_selection");
+    const command = ["work_school", "work-school"].includes(
+      String(config.desktop_account),
+    )
+      ? "work-session"
+      : "personal-session";
+    if (!this.commands.has(`desktop ${command}`))
+      throw new CliError("personal_cli");
+    const key = profile;
+    if (this.startingPersonal.has(key)) throw new CliError("desktop_busy");
+    this.startingPersonal.add(key);
+    try {
+      const previous = this.personalSessions.get(key);
+      await previous?.session.close();
+      const session = await PersonalSession.start(
+        this.executable,
+        this.prefix,
+        profile,
+        visible,
+        command,
+        isOnDemand(config),
+        isOnDemand(config) && Number.isInteger(config.desktop_port)
+          ? Number(config.desktop_port)
+          : undefined,
+        signal,
+      );
+      if (this.closed) {
+        await session.close();
+        throw new CliError("cancelled");
+      }
+      this.personalSessions.set(key, {
+        identity: this.personalIdentity(profile, config),
+        session,
+      });
+    } finally {
+      this.startingPersonal.delete(key);
+    }
+  }
+  private onDemandBusy = new Set<string>();
+  onDemand(profile: string, config: Record<string, unknown>): Api {
+    const identity = this.personalIdentity(profile, config);
+    return {
+      call: async (args, options = {}) => {
+        const request = chatRequest(args, options);
+        if (this.closed || this.replacement || options.signal?.aborted)
+          throw new CliError("cancelled");
+        if (
+          this.onDemandBusy.has(profile) ||
+          this.personalSessions.get(profile)?.session.connected
+        )
+          throw new CliError("desktop_busy");
+        this.onDemandBusy.add(profile);
+        this.calls++;
+        let session: PersonalSession | undefined;
+        try {
+          const current = obj(
+            await this.call(["config", "show"], {
+              profile,
+              signal: options.signal,
+            }),
+          );
+          if (
+            !isOnDemand(current) ||
+            this.personalIdentity(profile, current) !== identity
+          )
+            throw new CliError("profile_changed");
+          if (this.personalSessions.get(profile)?.session.connected || options.signal?.aborted)
+            throw new CliError("desktop_busy");
+          await this.startPersonal(profile, current, false, options.signal);
+          session = this.personal(profile, current);
+          if (!session || options.signal?.aborted)
+            throw new CliError("cancelled");
+          if (request.chat) await session.open(request.chat);
+          return await session.call(args, options);
+        } finally {
+          if (
+            session &&
+            this.personalSessions.get(profile)?.session === session
+          )
+            await this.closePersonal(profile);
+          this.onDemandBusy.delete(profile);
+          this.calls--;
+        }
+      },
+    };
+  }
+  async closePersonal(profile: string) {
+    const key = profile;
+    const session = this.personalSessions.get(key);
+    this.personalSessions.delete(key);
+    await session?.session.close();
+  }
   private replacement?: Cli;
   private calls = 0;
   get idle() {
@@ -105,7 +263,13 @@ export class Cli implements Api {
   async close(): Promise<void> {
     this.closed = true;
     // The detached supervisor owns cleanup and the reload grace period.
-    await this.lifetime?.close(0);
+    await Promise.all([
+      this.lifetime?.close(0),
+      ...[...this.personalSessions.values()].map(({ session }) =>
+        session.close(),
+      ),
+    ]);
+    this.personalSessions.clear();
   }
   constructor(
     readonly executable: string,
@@ -273,7 +437,7 @@ export class Cli implements Api {
       child.stdin.end(options.body ?? "");
     });
   }
-  async verify(): Promise<string> {
+  async verify(expectedManagedVersion?: string): Promise<string> {
     const schema = obj(await this.call(["schema"]));
     const version = str(schema.version),
       parts = version.match(/^(\d+)\.(\d+)\.(\d+)(.*)$/);
@@ -285,9 +449,10 @@ export class Cli implements Api {
       parts[4]
     )
       throw new Error("Teams CLI 0.1.11 or newer stable is required.");
-    const names = Array.isArray(schema.commands)
-      ? schema.commands.map((c) => str(obj(c).name))
+    const commands: unknown[] = Array.isArray(schema.commands)
+      ? schema.commands
       : [];
+    const names = commands.map((command) => str(obj(command).name));
     this.commands = new Set(names);
     for (const name of [
       "profile list",
@@ -300,6 +465,35 @@ export class Cli implements Api {
         throw new Error(
           `Teams CLI is missing ${name}. Select a compatible executable.`,
         );
+    if (expectedManagedVersion !== undefined) {
+      if (version !== expectedManagedVersion)
+        throw new Error(
+          "The downloaded CLI version differs from the pinned release.",
+        );
+      if (process.platform !== "win32") {
+        if (!this.browserLifetimeSupported)
+          throw new Error("The downloaded CLI lacks browser cleanup support.");
+        for (const name of ["personal", "work"]) {
+          const session = commands.find(
+            (command) => obj(command).name === `desktop ${name}-session`,
+          );
+          const protocol = obj(obj(obj(session).extensions).protocol);
+          const requests = protocol.requests;
+          if (
+            protocol.version !== 1 ||
+            protocol.transport !== "stdio" ||
+            protocol.on_demand !== true ||
+            !Array.isArray(requests) ||
+            !["chats", "open", "history", "send", "close"].every((name) =>
+              requests.includes(name),
+            )
+          )
+            throw new Error(
+              `The downloaded CLI lacks the required ${name} chat protocol.`,
+            );
+        }
+      }
+    }
     return version;
   }
 }
@@ -325,7 +519,10 @@ export function classifyError(kind: string, detail: string): string {
     )
   )
     return "desktop_prerequisites";
-  if (detail.startsWith("another browser connection command is running"))
+  if (
+    detail.startsWith("This Teams browser is already open in another window") ||
+    detail.startsWith("another browser connection command is running")
+  )
     return "desktop_busy";
   if (
     detail.startsWith("browser lease could not be established:") ||
