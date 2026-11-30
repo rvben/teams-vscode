@@ -30,6 +30,7 @@
 - Keep keyboard focus in the chat list after a refresh removes the focused conversation, and show the send shortcut only when replies are enabled.
 - install the verified on-demand CLI in the Marketplace preview ([c32060f](https://github.com/rvben/teams-vscode/commit/c32060f338101f80d10e37551e97db1c41aa5610))
 - keep replies guarded when a receipt identifies a different chat ([84ea50c](https://github.com/rvben/teams-vscode/commit/84ea50cb8eaa3766b18cc4334a61ea7fcc053e89))
+- install the verified on-demand CLI in the Marketplace preview ([d112149](https://github.com/rvben/teams-vscode/commit/d112149a95335c2c3139ae37caf14ac63e552ee7))
 
 ## [0.1.5](https://github.com/rvben/teams-vscode/compare/v0.1.4...v0.1.5) - 2026-10-16
 
