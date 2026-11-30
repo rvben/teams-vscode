@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.1.6](https://github.com/rvben/teams-vscode/compare/v0.1.5...v0.1.6) - 2026-11-29
+## [0.1.6](https://github.com/rvben/teams-vscode/compare/v0.1.5...v0.1.6) - 2026-11-30
 
 ### Added
 
@@ -10,6 +10,9 @@
 
 - Sign in to a Graph profile in the browser or with a device code. Request channel history separately when you need it.
 - add Graph sign-in choices and refine chat views ([8a3ac3e](https://github.com/rvben/teams-vscode/commit/8a3ac3e27eed2bb5889079fb95d4d3c912a8e52a))
+- verify managed CLI release candidates before packaging previews ([7fc2a17](https://github.com/rvben/teams-vscode/commit/7fc2a17a1fe536757d7973744d453ff86c5f6a2b))
+- open Teams chats on demand or keep a live browser connected ([d9ea053](https://github.com/rvben/teams-vscode/commit/d9ea05333e906660e66342565f86765c1432dc86))
+- preserve unread context and show history recovery in conversations ([1f33da8](https://github.com/rvben/teams-vscode/commit/1f33da85570155e65b1936ff6f5051181dc2099c))
 
 ### Changed
 
@@ -25,6 +28,8 @@
 - Refresh the active conversation in the focused window. Opening an unread chat shows where unread messages begin when the history includes the read boundary.
 - Keep sign-in and connection recovery visible during a history retry, with the time of the last successful check for new messages.
 - Keep keyboard focus in the chat list after a refresh removes the focused conversation, and show the send shortcut only when replies are enabled.
+- install the verified on-demand CLI in the Marketplace preview ([c32060f](https://github.com/rvben/teams-vscode/commit/c32060f338101f80d10e37551e97db1c41aa5610))
+- keep replies guarded when a receipt identifies a different chat ([84ea50c](https://github.com/rvben/teams-vscode/commit/84ea50cb8eaa3766b18cc4334a61ea7fcc053e89))
 
 ## [0.1.5](https://github.com/rvben/teams-vscode/compare/v0.1.4...v0.1.5) - 2026-10-16
 
