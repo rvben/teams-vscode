@@ -28,7 +28,6 @@
 - Refresh the active conversation in the focused window. Opening an unread chat shows where unread messages begin when the history includes the read boundary.
 - Keep sign-in and connection recovery visible during a history retry, with the time of the last successful check for new messages.
 - Keep keyboard focus in the chat list after a refresh removes the focused conversation, and show the send shortcut only when replies are enabled.
-- install the verified on-demand CLI in the Marketplace preview ([c32060f](https://github.com/rvben/teams-vscode/commit/c32060f338101f80d10e37551e97db1c41aa5610))
 - keep replies guarded when a receipt identifies a different chat ([84ea50c](https://github.com/rvben/teams-vscode/commit/84ea50cb8eaa3766b18cc4334a61ea7fcc053e89))
 - install the verified on-demand CLI in the Marketplace preview ([d112149](https://github.com/rvben/teams-vscode/commit/d112149a95335c2c3139ae37caf14ac63e552ee7))
 
