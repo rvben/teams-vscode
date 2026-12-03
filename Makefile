@@ -1,4 +1,4 @@
-.PHONY: deps check test verify-managed-cli release-checks build test-ui test-host test-host-headless test-all package browser-deps verify-release-tag release-assets github-release
+.PHONY: deps check test dependency-check verify-managed-cli release-checks build test-ui test-host test-host-headless test-all package browser-deps verify-release-tag release-assets github-release
 
 deps:
 	npm ci
@@ -26,6 +26,9 @@ test-host-headless: build
 
 package:
 	npm run package
+
+dependency-check: deps check test package
+	git diff --exit-code -- THIRD_PARTY_NOTICES.md
 
 test-all: test test-ui test-host package
 

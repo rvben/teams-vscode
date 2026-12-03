@@ -22,3 +22,5 @@ DESIGN.md
 .vscode-test/
 coverage/
 SHA256SUMS
+# Generated from the installed dependencies when building the VSIX.
+/THIRD_PARTY_NOTICES.md

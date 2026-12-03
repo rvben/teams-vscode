@@ -18,6 +18,6 @@ jobs:
       paths: package.json
       allowed-paths: package.json package-lock.json
       publish: true
-      validation-command: make deps check test package
+      validation-command: make dependency-check
       auto-merge: true
       merge-method: squash
