@@ -1,0 +1,23 @@
+name: Dependency security remediation
+
+on:
+  schedule:
+    - cron: "7 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+jobs:
+  remediate:
+    uses: rvben/upd/.github/workflows/dependency-remediation.yml@b52729696fb652040b2fa73f81bcb06f1bcf7ca0 # v0.18.8
+    with:
+      langs: node
+      paths: package.json
+      allowed-paths: package.json package-lock.json
+      publish: true
+      validation-command: make deps check test package
+      auto-merge: true
+      merge-method: squash
