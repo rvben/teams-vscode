@@ -230,7 +230,7 @@
       },
       {
         "view": "teams.connection",
-        "contents": "Set up a separate sign-in to open this profile’s chats.\n[Set up an account](command:teams.guidedSetup)\n[Choose profile](command:teams.selectProfile)",
+        "contents": "Set up a separate sign-in to open this profile\u2019s chats.\n[Set up an account](command:teams.guidedSetup)\n[Choose profile](command:teams.selectProfile)",
         "when": "teams.connectionState == profileSetup"
       },
       {
@@ -495,5 +495,10 @@
   "galleryBanner": {
     "color": "#292542",
     "theme": "dark"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
