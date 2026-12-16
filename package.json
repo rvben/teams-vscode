@@ -497,6 +497,7 @@
     "theme": "dark"
   },
   "overrides": {
+    "semver@^7.0.0": "^7.8.6",
     "@vscode/vsce": {
       "minimatch": "^11.0.8"
     }
