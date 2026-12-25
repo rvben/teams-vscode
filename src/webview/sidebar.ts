@@ -250,10 +250,13 @@ function renderList() {
       dot.setAttribute("aria-hidden", "true");
       row.append(dot);
     }
-    row.setAttribute(
-      "aria-label",
-      `${chat.title}${chat.unread ? ", unread" : ""}${chat.kind === "group" ? ", group" : chat.kind === "meeting" ? ", meeting" : ""}${chat.preview ? ". " + chat.preview : ""}${time.textContent ? ". " + time.textContent : ""}`,
-    );
+    // The row is named by its content, so the name always matches the visible
+    // text. Only what is shown without words needs text of its own.
+    const status = [
+      chat.unread ? "unread" : "",
+      chat.kind === "group" || chat.kind === "meeting" ? chat.kind : "",
+    ].filter(Boolean);
+    if (status.length) row.append(el("span", "sr-only", status.join(", ")));
     row.title = chat.title + (chat.preview ? "\n" + chat.preview : "");
     fragment.append(row);
   }
