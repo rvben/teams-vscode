@@ -183,6 +183,33 @@ test("sidebar treats names as text, rejects external avatars, recovers image fai
   await render(page);
   await expect(page.locator(".sidebar-notice")).toBeHidden();
 });
+test("conversation names contain their visible text in order, plus unread and chat type", async ({
+  page,
+}) => {
+  await page.goto("/sidebar");
+  await render(page, {
+    chats: [
+      {
+        id: "g",
+        title: "Release planning",
+        preview: "Ship on Thursday",
+        updated: "2020-01-15T12:00:00Z",
+        kind: "group",
+        unread: true,
+      },
+      { id: "p", title: "Mara", preview: "", kind: "oneOnOne", unread: false },
+    ],
+  });
+  const rows = page
+    .getByRole("listbox", { name: "Conversations" })
+    .getByRole("option");
+  const time = await rows.first().locator(".chat-time").innerText();
+  expect(time).not.toBe("");
+  await expect(rows.first()).toHaveAccessibleName(
+    `Release planning ${time} Ship on Thursday unread, group`,
+  );
+  await expect(rows.nth(1)).toHaveAccessibleName("Mara No recent message");
+});
 test("sidebar layouts adapt to narrow, light and high contrast themes — batched visual evidence", async ({
   page,
 }) => {
