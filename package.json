@@ -479,7 +479,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "^22.20.8",
     "@types/tar-stream": "^3.1.5",
     "@types/vscode": "1.96.0",
@@ -497,6 +497,7 @@
     "theme": "dark"
   },
   "overrides": {
+    "@isaacs/nonrecursive-glob-match@^1.0.0": "^1.1.11",
     "semver@^7.0.0": "^7.8.6",
     "parse5@^8.0.0": "^8.1.1",
     "@vscode/vsce": {
